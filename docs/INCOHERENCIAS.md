@@ -71,3 +71,13 @@ Las incoherencias del proyecto se cerraron antes de empezar: están en
 - **Impacto si se elige mal:** con B se pierden en la DLQ todos los paquetes cuyo paciente no registró coordenadas.
 - **Resolución:** Opción C: se mantiene el valor por defecto (centro de Santa Cruz) y queda documentado en `docs/DESIGN.md` §21.2. BC6 sigue exigiendo coordenadas (`DireccionGeo`), así que no cambia ninguna regla de este servicio. La geolocalización en BC4 (opción A) queda como mejora de ms-catering.
 - **Estado:** RESUELTA — opción C
+
+### INC-5 · Evidencias de entrega: `DESIGN.md` las sirve como estáticos públicos, la regla común S5 exige autenticación
+- **Detectada en:** Módulo 5, plan de adecuación (`api-integracion/odd/tasks/plan-adecuacion.md`, T1), al aplicar `api-integracion/REGLAS-MINIMAS.md` S5.
+- **Fuente A dice:** `docs/DESIGN.md` §11.7: «`UseStaticFiles` con un `PhysicalFileProvider` apuntando a `<ContentRootPath>/evidencias` y `RequestPath = "/evidencias"`», con respuesta «**404** del pipeline de archivos estáticos». El pipeline de archivos estáticos no aplica autorización, y en `src/Logistica.WebApi/Program.cs:86-95` está registrado antes de `UseAuthentication`.
+- **Fuente B dice:** `api-integracion/REGLAS-MINIMAS.md` S5: «**DEBEN** quedar detrás de autenticación los archivos y evidencias (fotos y firmas de entrega)». Verificación: «GET `/evidencias/...` sin token ⇒ 401».
+- **Por qué no puedo continuar:** cambiar el pipeline contradice §11.7 y su condición de cierre (`GET /evidencias/{archivo}` devuelve la imagen como estático), y además hay que decidir qué roles leen una evidencia.
+- **Opciones:** A) Reemplazar `UseStaticFiles` por un endpoint `GET /evidencias/{archivo}` con `[Authorize(Roles = "admin,repartidor")]`, misma URL y mismo contrato de eventos, actualizando §11.7. B) Igual que A, pero agregando el rol `paciente` cuando exista la verificación de pertenencia (S4). C) Mantener los estáticos públicos y documentar la excepción en S5.
+- **Mi recomendación y por qué:** A. La URL que viaja en `constancia.urlEvidencia` e `incidencia.urlFoto` no cambia, así que ningún consumidor se rompe, y la constancia es el respaldo ante reclamos (RN-16): si es pública, cualquiera que adivine el nombre ve fotos y firmas de pacientes.
+- **Impacto si se elige mal:** con C, la defensa de seguridad (R4) tiene un endpoint abierto con datos personales, accesible por el puerto 5060 sin pasar por el gateway.
+- **Estado:** ABIERTA
