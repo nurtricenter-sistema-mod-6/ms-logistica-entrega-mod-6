@@ -106,10 +106,6 @@ if (app.Environment.IsDevelopment() || app.Configuration.GetValue("Database:Migr
     db.Database.Migrate();
 }
 
-// §11.7 DESIGN.md (INC-5): evidences are no longer public static files; EvidenciasController
-// serves them behind authentication at the same /evidencias/{archivo} URL.
-Directory.CreateDirectory(Path.Combine(app.Environment.ContentRootPath, "evidencias"));
-
 // §11.9 (S19): first in the pipeline, so every failure below it answers {codigo, mensaje}.
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 

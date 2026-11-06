@@ -626,10 +626,10 @@ Content-Disposition: form-data; name="longitud"
 
 
 ### ================================================================================
-### 18. GET /evidencias/{archivo} — la imagen subida en el punto 17. Si da 404, la
-### carpeta "evidencias" se resolvió de dos formas distintas (relativa en un sitio,
-### ContentRootPath en otro — §11.7 DESIGN.md). Se relee la ruta para tomar la URL real
-### con el timestamp que LocalEvidenciaStorage le puso.
+### 18. GET /evidencias/{evidenciaId} — la imagen subida en el punto 17, leída de la
+### tabla evidencias (S25, §11.7 DESIGN.md). Se relee la ruta para tomar la URL real,
+### con el id que PostgresEvidenciaStorage le dio. Responde con ETag (SHA-256) y
+### Cache-Control: private.
 ### ================================================================================
 
 # @name getRuta1TrasConfirmar
@@ -645,8 +645,8 @@ GET {{baseUrl}}{{urlEvidenciaParada3}}
 ### ================================================================================
 ### 19. La MISMA parada otra vez → 409 I4_TRANSICION_INVALIDA (ParadaEntrega.EstaResuelta
 ### ya es true). Es la prueba de que la evidencia de una entrega confirmada es
-### inmutable: el segundo intento no sobrescribe la constancia, la rechaza (y deja un
-### archivo huérfano en disco, aceptado a propósito — §12.2 DESIGN.md).
+### inmutable: el segundo intento no sobrescribe la constancia, la rechaza, y no
+### guarda ninguna evidencia nueva (misma transacción — §12.2, S25).
 ### ================================================================================
 
 POST {{baseUrl}}/api/rutas/{{rutaId1}}/paradas/{{paradaId3}}/confirmar

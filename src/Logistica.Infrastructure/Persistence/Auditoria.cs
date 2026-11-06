@@ -27,15 +27,20 @@ internal static class Auditoria
             if (entrada.Metadata.FindProperty(Creacion) is null)
                 continue;
 
+            // Create-only tables (evidencias, S25) carry fecha_creacion without fecha_modificacion.
+            var tieneModificacion = entrada.Metadata.FindProperty(Modificacion) is not null;
+
             switch (entrada.State)
             {
                 case EntityState.Added:
                     entrada.Property(Creacion).CurrentValue = ahora;
-                    entrada.Property(Modificacion).CurrentValue = ahora;
+                    if (tieneModificacion)
+                        entrada.Property(Modificacion).CurrentValue = ahora;
                     break;
                 case EntityState.Modified:
                     entrada.Property(Creacion).IsModified = false; // never rewritten
-                    entrada.Property(Modificacion).CurrentValue = ahora;
+                    if (tieneModificacion)
+                        entrada.Property(Modificacion).CurrentValue = ahora;
                     break;
             }
         }

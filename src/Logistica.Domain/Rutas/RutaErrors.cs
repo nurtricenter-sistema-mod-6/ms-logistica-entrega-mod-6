@@ -59,7 +59,7 @@ public static class RutaErrors
         new("EVIDENCIA_ARCHIVO_REQUERIDO", "El archivo de evidencia es obligatorio para confirmar la entrega", ErrorType.Validation); // RN-16
 
     public static Error EvidenciaNombreInvalido() =>
-        new("EVIDENCIA_NOMBRE_INVALIDO", "El nombre del archivo de evidencia no es valido", ErrorType.Validation); // §11.7 — lanzado desde GetEvidenciaHandler, Infrastructure/Queries
+        new("EVIDENCIA_NOMBRE_INVALIDO", "El identificador de la evidencia no es valido", ErrorType.Validation); // §11.7 — lanzado desde GetEvidenciaHandler, Infrastructure/Queries
 
     public static Error EvidenciaNoEncontrada() =>
         new("EVIDENCIA_NO_ENCONTRADA", "No se encontro la evidencia solicitada", ErrorType.NotFound); // §11.7 — lanzado desde GetEvidenciaHandler, Infrastructure/Queries

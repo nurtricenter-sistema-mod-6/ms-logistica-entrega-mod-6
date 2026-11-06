@@ -28,9 +28,9 @@ internal sealed class ConfirmarEntregaCommandHandler(
         var ruta = await rutas.GetByIdAsync(request.RutaId)
             ?? throw new DomainException(RutaErrors.RutaNoEncontrada());
 
-        // El archivo se guarda PRIMERO y solo despues se construye el VO con la URL resultante
-        // (§12.2): si el dominio rechaza la transicion mas abajo, el archivo queda huerfano en
-        // disco a proposito — es mas barato que una transaccion distribuida disco+PostgreSQL.
+        // La evidencia se registra PRIMERO para obtener la URL con la que se construye el VO
+        // (§12.2). El storage solo la agrega a la unidad de trabajo (S25): si el dominio rechaza
+        // la transicion mas abajo, no hay commit y no queda ninguna evidencia guardada.
         var urlEvidencia = await evidencias.GuardarAsync(
             request.Archivo, request.ParadaId, request.NombreArchivo ?? string.Empty, cancellationToken);
 

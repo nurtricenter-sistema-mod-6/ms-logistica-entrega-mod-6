@@ -286,6 +286,52 @@ namespace Logistica.Infrastructure.Migrations
                     b.ToTable("outbox_messages", (string)null);
                 });
 
+            modelBuilder.Entity("Logistica.Infrastructure.Storage.Evidencia", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<byte[]>("Contenido")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("contenido");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("content_type");
+
+                    b.Property<DateTimeOffset>("FechaCreacion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fecha_creacion")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid>("ParadaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("parada_id");
+
+                    b.Property<string>("Sha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character(64)")
+                        .HasColumnName("sha256")
+                        .IsFixedLength();
+
+                    b.Property<long>("TamanoBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("tamano_bytes");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ParadaId")
+                        .HasDatabaseName("ix_evidencias_parada_id");
+
+                    b.ToTable("evidencias", (string)null);
+                });
+
             modelBuilder.Entity("Logistica.Application.PaquetesRecibidos.PaqueteRecibido", b =>
                 {
                     b.OwnsOne("Logistica.Application.PaquetesRecibidos.EtiquetaPaquete", "Etiqueta", b1 =>

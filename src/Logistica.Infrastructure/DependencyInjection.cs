@@ -28,7 +28,7 @@ public static class DependencyInjection
         services.AddScoped<IRepartidorRepository, RepartidorRepository>();
         services.AddScoped<IPaqueteRecibidoStore, PaqueteRecibidoStore>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
-        services.AddScoped<IEvidenciaStorage, LocalEvidenciaStorage>();
+        services.AddScoped<IEvidenciaStorage, PostgresEvidenciaStorage>(); // S25: same commit as the aggregate
 
         // SISTEMA.md §10.6 (Modulo 5): RabbitMQ (exchange topic nurtricenter.events) con
         // Transactional Outbox para publicar y un consumidor con inbox idempotente en lugar de

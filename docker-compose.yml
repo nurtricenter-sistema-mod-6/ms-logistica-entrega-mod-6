@@ -42,9 +42,6 @@ services:
       ServiceDiscovery__ServiceId: ms-logistica
     ports:
       - "5060:8080"
-    volumes:
-      # Constancias (foto o firma) que suben los repartidores; se sirven en /evidencias.
-      - logistica_evidencias:/app/evidencias
     depends_on:
       logistica_db:
         condition: service_healthy
@@ -53,7 +50,6 @@ services:
 
 volumes:
   logistica_postgres_data:
-  logistica_evidencias:
 
 networks:
   nurtricenter_net:

@@ -195,13 +195,13 @@ El dominio se escribe **en español**, con estos nombres exactos en clases, mét
 | **Paquete Recibido** | Registro local de un paquete anunciado por Producción, a la espera de ser asignado a una ruta. Es un **read model**, no un agregado (§5.2, §9.4). |
 | **Estado de Asignación** | Situación logística de un paquete recibido: `POR_ASIGNAR` o `ASIGNADO`. Es local a BC6 y **no viaja en ningún contrato**. |
 | **Origen del recorrido** | `DireccionGeo` desde la que parte el cálculo de la ruta —la sede o el depósito—. Viaja como parámetro del comando de optimización, no como configuración (§12.4, §18). |
-| **Evidencia** | El archivo binario real —imagen de la foto o de la firma— que respalda una constancia o una incidencia. Se almacena en disco y se sirve por URL; el dominio solo conoce esa URL (§9.1, §18). |
+| **Evidencia** | El archivo binario real —imagen de la foto o de la firma— que respalda una constancia o una incidencia. Se almacena en PostgreSQL, en la tabla `evidencias` (`bytea`, S25), y se sirve por URL autorizada; el dominio solo conoce esa URL (§9.1, §14.2.6, §18). |
 | **Paquete para Ruta** | Value Object de entrada al agregado (`PaqueteParaRuta`): el tipo del dominio, completo y validado, con el que `RutaEntrega.Crear` recibe cada paquete. Después de crear la ruta no queda rastro de él. |
 | **Parada Resuelta** | Parada que ya llegó a un estado terminal: `ENTREGADO` con constancia, o `NO_ENTREGADO` con incidencia. Lo determina `ParadaEntrega.EstaResuelta()`. |
 
 ### 3.3 Términos que se confunden entre sí
 
-**`ConstanciaEntrega` vs. `Evidencia`.** La constancia es el **Value Object** con los metadatos verificables: tipo, URL, receptor, fecha-hora y coordenadas. La evidencia es el **archivo binario** en disco. La constancia vive en PostgreSQL; la evidencia, en el sistema de archivos. Confundirlos lleva al error de intentar guardar la imagen en una columna, que §18 descarta explícitamente.
+**`ConstanciaEntrega` vs. `Evidencia`.** La constancia es el **Value Object** con los metadatos verificables: tipo, URL, receptor, fecha-hora y coordenadas. La evidencia es el **archivo binario**. Las dos viven en PostgreSQL, pero en lugares distintos: la constancia en las columnas de `paradas_entrega`; la evidencia, en su propia tabla `evidencias` (S25, §14.2.6), a la que la constancia apunta solo por URL. Confundirlas lleva al error de meter la imagen dentro del agregado, que arrastraría megabytes en cada carga de una ruta.
 
 **`Estado` de la ruta vs. `Estado` de la parada.** Son dos enumeraciones distintas con un valor de nombre idéntico. `EstadoRuta.EN_CAMINO` significa que el repartidor salió; `EstadoEntrega.EN_CAMINO` significa que esa parada concreta aún no se resolvió dentro de una ruta ya iniciada. Ambas se persisten como texto en columnas llamadas `estado`, en tablas distintas.
 
@@ -883,7 +883,7 @@ La traducción **aplana los tipos del dominio a primitivos y DTO** —`RutaId` �
 
 #### `EntregaConfirmada` — BC6 → BC1 (§9.13 del maestro)
 
-**Cuándo se publica exactamente:** cuando `RutaEntrega.ConfirmarEntrega(paradaId, constancia)` completa con éxito, es decir, después de que la ruta haya verificado que está `EN_CAMINO` (I4), la parada haya verificado que no está resuelta (I4) y haya asignado la constancia anulando la incidencia (I5). **Nunca se publica una entrega sin evidencia**: el archivo ya está en disco cuando el evento se emite, porque el handler guarda primero y construye el VO después (§12.2).
+**Cuándo se publica exactamente:** cuando `RutaEntrega.ConfirmarEntrega(paradaId, constancia)` completa con éxito, es decir, después de que la ruta haya verificado que está `EN_CAMINO` (I4), la parada haya verificado que no está resuelta (I4) y haya asignado la constancia anulando la incidencia (I5). **Nunca se publica una entrega sin evidencia**: la fila de `evidencias` se inserta en el mismo `SaveChanges` que la constancia y que el outbox del evento, así que o se guardan las tres cosas o ninguna (§12.2, S25).
 
 | Campo | Tipo | De dónde sale |
 |---|---|---|
@@ -893,7 +893,7 @@ La traducción **aplana los tipos del dominio a primitivos y DTO** —`RutaId` �
 | `pacienteId` | guid | `ParadaEntrega.PacienteId.Value` — heredado, sin transformar (I14) |
 | `pacienteNombre` | string | `ParadaEntrega.PacienteNombre` — presentación |
 | `constancia.tipo` | `TipoConstancia` | `ConstanciaEntrega.Tipo` — `FOTO` o `FIRMA`, string en mayúsculas |
-| `constancia.urlEvidencia` | string | `ConstanciaEntrega.UrlEvidencia` — la URL devuelta por `IEvidenciaStorage`, servida como archivo estático |
+| `constancia.urlEvidencia` | string | `ConstanciaEntrega.UrlEvidencia` — la URL devuelta por `IEvidenciaStorage`, con la forma `/evidencias/{evidenciaId}` y servida por el endpoint autorizado de §11.7 |
 | `constancia.receptorNombre` | string | `ConstanciaEntrega.ReceptorNombre` — quién recibió el paquete |
 | `constancia.fechaHora` | datetime | `ConstanciaEntrega.FechaHora` — `DateTime.UtcNow` en el momento de confirmar |
 | `constancia.coordenadasConfirmacion` | `{latitud, longitud}`? | `ConstanciaEntrega.CoordenadasConfirmacion`, o `null`. **El campo existe siempre en el DTO** aunque su valor sea opcional (§9 del maestro) |
@@ -1193,15 +1193,17 @@ Es HU-44 y la respuesta operativa a un reclamo. `desde` y `hasta` son obligatori
 
 | Método | Ruta | Roles | Respuesta 200 | Errores posibles |
 |---|---|---|---|---|
-| `GET` | `/evidencias/{archivo}` | `admin`, `repartidor`, `paciente` (solo las de sus propias paradas) | El archivo de evidencia, con su `Content-Type` | **401** sin token · **403** `EVIDENCIA_ACCESO_DENEGADO` · **400** `EVIDENCIA_NOMBRE_INVALIDO` · **404** `EVIDENCIA_NO_ENCONTRADA` |
+| `GET` | `/evidencias/{evidenciaId}` | `admin`, `repartidor`, `paciente` (solo las de sus propias paradas) | El contenido de la evidencia, con su `Content-Type`, `ETag` = SHA-256 y `Cache-Control: private` · **304** si `If-None-Match` coincide | **401** sin token · **403** `EVIDENCIA_ACCESO_DENEGADO` · **400** `EVIDENCIA_NOMBRE_INVALIDO` · **404** `EVIDENCIA_NO_ENCONTRADA` |
 
-Las fotos y firmas son datos personales del paciente y son la constancia ante un reclamo (RN-16), así que **ya no se sirven como archivos estáticos públicos**: el pipeline de `UseStaticFiles` no aplica autorización. Se sirven por un endpoint autorizado con **la misma URL** que devuelve `IEvidenciaStorage`, que es la que viaja en `constancia.urlEvidencia` y en `incidencia.urlFoto` de los eventos de integración. Ningún consumidor cambia.
+Las fotos y firmas son datos personales del paciente y son la constancia ante un reclamo (RN-16), así que **ya no se sirven como archivos estáticos públicos**: el pipeline de `UseStaticFiles` no aplica autorización. Se sirven por un endpoint autorizado con **la URL** que devuelve `IEvidenciaStorage`, que es la que viaja en `constancia.urlEvidencia` y en `incidencia.urlFoto` de los eventos de integración. Desde S25 esa URL es `/evidencias/{evidenciaId}`; el campo sigue siendo un string, así que ningún consumidor cambia.
 
-- **Nombre del archivo.** Debe tener la forma `{paradaId}-{timestamp}{ext}` (§18.3), con `paradaId` un `Guid` válido (`TryParse`), `timestamp` numérico y una extensión de la lista blanca de D-09. Cualquier otro nombre, incluido uno con `..` o separadores de ruta, es **400** `EVIDENCIA_NOMBRE_INVALIDO`: así no hay forma de salir de la carpeta.
-- **Pertenencia del paciente.** El rol `paciente` solo ve la evidencia si la parada que prefija el archivo es suya: su claim `paciente_id` debe ser igual al `PacienteId` de la parada. Si el token de paciente no trae `paciente_id`, o la parada es de otro paciente, responde **403** `EVIDENCIA_ACCESO_DENEGADO`. El claim lo emite el gateway (plan de adecuación, P6).
-- **Inexistente.** Si no existe la parada o el archivo, **404** `EVIDENCIA_NO_ENCONTRADA`. Para el rol `paciente` se comprueba primero la pertenencia, así que no se puede sondear qué archivos existen.
+- **Identificador.** `evidenciaId` es el `Guid` de la fila de `evidencias` (§14.2.6) y se convierte con `TryParse`. Cualquier otro texto —incluido el nombre de archivo de la fase en disco, `{paradaId}-{timestamp}{ext}`— es **400** `EVIDENCIA_NOMBRE_INVALIDO`. El código se conserva por compatibilidad; el mensaje habla de identificador.
+- **Pertenencia del paciente.** El rol `paciente` solo ve la evidencia si la parada a la que pertenece (`evidencias.parada_id`) es suya: su claim `paciente_id` debe ser igual al `PacienteId` de la parada. Si el token de paciente no trae `paciente_id`, o la parada es de otro paciente, responde **403** `EVIDENCIA_ACCESO_DENEGADO`. El claim lo emite el gateway (plan de adecuación, P6).
+- **Inexistente.** Si no existe la evidencia o su parada, **404** `EVIDENCIA_NO_ENCONTRADA`. Para el rol `paciente` se comprueba primero la pertenencia, así que no se puede sondear qué evidencias existen.
+- **Caché.** La fila es inmutable, así que su SHA-256 es un `ETag` fuerte: el navegador revalida con `If-None-Match` y recibe **304** sin volver a descargar la imagen. `Cache-Control: private` impide que un proxy compartido guarde un dato personal.
+- **Dos lecturas.** El handler lee primero los metadatos y el `paciente_id` de la parada, sin el contenido; solo si el acceso está permitido carga los bytes. Una petición denegada nunca saca la imagen de la base.
 
-**La carpeta se resuelve con `IHostEnvironment.ContentRootPath` en los dos lugares donde aparece**: en `LocalEvidenciaStorage`, al escribir, y en `EvidenciasController`, al leer. Mezclar una ruta relativa —que depende del directorio desde el que se ejecutó `dotnet run`— con una absoluta hace que coincidan solo por casualidad, y el fallo se manifiesta como evidencias que se guardan correctamente pero devuelven 404 al consultarlas: exactamente el síntoma que RN-16 no puede permitirse.
+**Ya no hay carpeta `evidencias/`** (S25): ni `Program.cs` la crea ni `docker-compose.yml` monta un volumen. Las evidencias de la fase en disco **no se importan**: las URLs viejas de una base de desarrollo responden 400.
 
 ### 11.8 Integración — `IntegracionController`
 
@@ -1326,7 +1328,6 @@ sequenceDiagram
     participant API as ParadasController
     participant CEH as ConfirmarEntregaCommandHandler
     participant EVI as IEvidenciaStorage
-    participant DISK as Sistema de archivos
     participant RUTA as RutaEntrega
     participant PARADA as ParadaEntrega
     participant UOW as UnitOfWork
@@ -1340,8 +1341,8 @@ sequenceDiagram
         CEH->>CEH: Archivo is null
         Note over CEH: se comprueba ANTES de tocar el repositorio
         CEH->>EVI: GuardarAsync stream, paradaId, nombre
-        EVI->>DISK: escribe paradaId-timestamp.ext
-        EVI-->>CEH: /evidencias/paradaId-timestamp.ext
+        EVI->>EVI: agrega la fila de evidencias al DbContext, sin guardar
+        EVI-->>CEH: /evidencias/evidenciaId
         CEH->>CEH: construye Coordenadas si llegaron lat y lon
         CEH->>CEH: new ConstanciaEntrega UtcNow, tipo, url, receptor, coords
         CEH->>RUTA: ConfirmarEntrega paradaId, constancia
@@ -1375,7 +1376,7 @@ sequenceDiagram
 
 **Dos cosas que este diagrama hace explícitas y que hay que poder defender.**
 
-La primera: el archivo se guarda **antes** de que el dominio valide. En el camino negativo eso deja un archivo huérfano en disco, escrito para una constancia que nunca existió. Es una consecuencia aceptada y no un descuido: la alternativa —validar el estado primero, guardar después— exigiría cargar el agregado, comprobar, guardar el archivo y volver a comprobar, porque entre ambas comprobaciones el estado pudo cambiar. Un archivo huérfano de unos kilobytes es más barato que una transacción distribuida entre PostgreSQL y el sistema de archivos, y el prefijo `{paradaId}-` los hace localizables para una limpieza posterior.
+La primera: la evidencia se registra **antes** de que el dominio valide, porque la URL hace falta para construir la constancia. Pero `PostgresEvidenciaStorage` solo agrega la fila al `DbContext` (S25): en el camino negativo no hay `CommitAsync` y **no queda ninguna evidencia guardada**. La fase en disco dejaba aquí un archivo huérfano; con la evidencia en la misma transacción que el agregado, eso ya no puede pasar. Lo prueba `EvidenciasTests.Confirmar_parada_ya_confirmada_devuelve_409_y_no_guarda_otra_evidencia`.
 
 La segunda: **la evidencia de una entrega ya confirmada es inmutable**. El segundo intento no sobrescribe la constancia: la rechaza. Eso es lo que convierte a `GET /api/constancias` en una prueba y no en un registro editable, y es exactamente lo que el caso de estudio pedía cuando decía que «no se tienen constancias de las entregas».
 
@@ -1617,6 +1618,7 @@ erDiagram
     rutas ||--|{ paradas_entrega : "contiene · FK ruta_id · cascade"
     repartidores ||..o{ rutas : "referencia logica por repartidor_id"
     paquetes_recibidos }o..o| paradas_entrega : "correlacion logica por paquete_id"
+    paradas_entrega ||..o{ evidencias : "referencia logica por parada_id"
 
     rutas {
         uuid id PK "ValueGeneratedNever"
@@ -1690,11 +1692,22 @@ erDiagram
         date fecha_entrega "de la raiz del evento · I10"
         text estado "EstadoAsignacion como string · I9"
     }
+
+    evidencias {
+        uuid id PK "S25"
+        uuid parada_id "indice · referencia logica"
+        varchar content_type "de la extension D-09"
+        bigint tamano_bytes
+        char sha256 "64 hex · ETag"
+        bytea contenido "inmutable"
+        timestamptz fecha_creacion
+    }
 ```
 
 **Solo hay una clave foránea real en toda la base: `paradas_entrega.ruta_id → rutas.id`.** Las otras dos relaciones del diagrama son **lógicas y están dibujadas con línea discontinua a propósito**:
 
 - `repartidores → rutas` no es una FK porque `RutaEntrega` y `Repartidor` son **dos agregados distintos**. Declarar una FK entre ellos invitaría a que EF Core creara una navegación y a que alguien escribiera `ruta.Repartidor.Nombre`, que es exactamente lo que §5.2 prohíbe. La integridad de esa referencia la sostiene el handler, que carga el repartidor por repositorio antes de crear la ruta.
+- `paradas_entrega → evidencias` no es una FK porque la evidencia es **prueba histórica**: no debe depender de que la parada se pueda retirar (I15). La consulta las une por `parada_id`, que lleva índice.
 - `paquetes_recibidos → paradas_entrega` no es una FK porque el read model **no es dueño de nada**: es una réplica de un dato de BC5 y la parada guarda su propia copia de todo lo que necesita. Si mañana el read model se purgara para liberar espacio, las rutas históricas y sus constancias seguirían siendo legibles y completas.
 
 ### 14.2 Tablas
@@ -1782,7 +1795,7 @@ erDiagram
 
 #### 14.2.5 Columnas de auditoría — plan de adecuación S23
 
-`rutas`, `paradas_entrega`, `repartidores` y `paquetes_recibidos` llevan además dos columnas:
+`rutas`, `paradas_entrega`, `repartidores` y `paquetes_recibidos` llevan además dos columnas (`evidencias`, que nunca se modifica, solo lleva `fecha_creacion`; §14.2.6):
 
 | Columna | Tipo SQL | Nulable | Comentario |
 |---|---|---|---|
@@ -1793,6 +1806,22 @@ erDiagram
 - **Zona horaria.** Postgres guarda el instante en UTC. Las lecturas lo devuelven en hora de Bolivia, UTC-4 (`America/La_Paz`, sin horario de verano), como `fechaCreacion` y `fechaModificacion` en ISO 8601 con `-04:00`.
 - **Filas existentes.** La migración las completa con `now()`.
 - **Audit inbox.** La auditoría del inbox ya existe, en `eventos_procesados.recibido_en`.
+
+#### 14.2.6 `evidencias` — plan de adecuación S25
+
+| Columna | Tipo SQL | Nulable | Comentario |
+|---|---|---|---|
+| `id` | `uuid` | No | PK. `ValueGeneratedNever()`. Es el `evidenciaId` de la URL `/evidencias/{evidenciaId}` |
+| `parada_id` | `uuid` | No | La parada cuya constancia o incidencia respalda. Índice, sin FK (§14.1) |
+| `content_type` | `varchar(100)` | No | `image/png` o `image/jpeg`, deducido de la extensión ya validada por D-09, nunca de la cabecera del cliente |
+| `tamano_bytes` | `bigint` | No | Tamaño del contenido; el máximo de 5 MB lo comprueba `EvidenciaArchivoValidator` |
+| `sha256` | `char(64)` | No | SHA-256 del contenido en hex minúscula, calculado por el servidor. Es el `ETag` de §11.7 |
+| `contenido` | `bytea` | No | La imagen. **RN-16** |
+| `fecha_creacion` | `timestamp with time zone` | No | S23. No hay `fecha_modificacion`: la fila nunca cambia |
+
+- **Misma transacción.** `PostgresEvidenciaStorage` agrega la fila al `DbContext` y no guarda; la escribe el mismo `UnitOfWork.CommitAsync` que la constancia o la incidencia y su outbox.
+- **Inmutable.** `Evidencia` (Infrastructure: un registro de persistencia, no un agregado) solo tiene propiedades de lectura, y `LogisticaDbContext.SaveChanges(Async)` lanza si una evidencia queda modificada o eliminada. Eso es un error de programación, no una entrada del cliente.
+- **Fuera de las lecturas del agregado.** Ninguna consulta de rutas o constancias toca esta tabla; solo `GetEvidenciaHandler`.
 
 ### 14.3 Índices y restricciones
 
@@ -1806,6 +1835,7 @@ erDiagram
 | `IX_paradas_entrega_ruta_id` | `paradas_entrega` | `ruta_id` | Índice plano | **Acelera una consulta.** Creado por la relación. Es el índice que usa cada `Include("_paradas")`, es decir, prácticamente toda operación del microservicio |
 | `UX_rutas_repartidor_activa` | `rutas` | `repartidor_id` **filtrado** por `estado IN ('PENDIENTE','EN_CAMINO')` | **Único filtrado** | **Respalda una invariante: I11.** La validación en `CrearRutaCommandHandler` da el mensaje de error correcto; el índice cubre la condición de carrera entre dos peticiones concurrentes que consulten `TieneRutaActivaAsync` a la vez y ambas obtengan `false` |
 | `IX_rutas_fecha` | `rutas` | `fecha` | Índice plano | **Acelera una consulta.** `GetEstadoEntregasQuery` (HU-42) y `GetHistorialConstanciasQuery` (HU-44) filtran por fecha o por rango de fechas sobre esta tabla |
+| `ix_evidencias_parada_id` | `evidencias` | `parada_id` | Índice plano | **Acelera una consulta.** Une la evidencia con su parada para comprobar la pertenencia del paciente (§11.7) y agrupa las evidencias de una parada en una auditoría (S25) |
 | `IX_paquetes_recibidos_fecha_entrega_estado` | `paquetes_recibidos` | `fecha_entrega`, `estado` | Índice plano compuesto | **Acelera una consulta.** `ObtenerPorAsignarAsync` se ejecuta en cada creación de ruta y `GetPaquetesRecibidosQuery` filtra por ambas columnas. Sin él, la operación más frecuente del día hace un *seq scan* sobre todo el histórico de paquetes |
 
 **Por qué I11 sí lleva índice único filtrado y las demás invariantes no.** §12.5 del maestro exige respaldo físico para toda invariante del tipo «máximo un X activo por Y». I11 es exactamente eso: máximo una ruta activa por repartidor. Y a diferencia del caso de BC4 —donde «vigente» se define contra la fecha actual y no es expresable como filtro estático—, aquí el predicado es **inmutable y evaluable por fila**: `estado IN ('PENDIENTE','EN_CAMINO')` es una comparación sobre una columna de la propia fila, que es justo lo que un índice parcial de PostgreSQL admite.
@@ -2016,7 +2046,7 @@ Proyecto `tests/Logistica.IntegrationTests`, con `WebApplicationFactory<Program>
 | **F3-Incidencia** | §12.3 | `POST …/incidencia` con motivo `DIRECCION_NO_ENCONTRADA` → 200 e `IncidenciaEntregaRegistrada` publicado | Incidencia sobre una parada ya confirmada → 409 `I4_TRANSICION_INVALIDA` |
 | **F4-InboxAtomico** | §9.3, M5 | Mensaje válido procesado dos veces → efecto una vez y una fila de inbox | Manejador que escribe y falla → sin efecto ni marca (rollback); payload roto → DLQ sin marca |
 | **F5-Cancelaciones** | §9.2.2, I15 | `contrato.cancelado` retira la parada de la ruta `PENDIENTE` y descarta el paquete; `calendario.cancelado` que vacía la ruta la cancela y libera al repartidor | Ruta `EN_CAMINO`: no se toca y el paquete sigue `ASIGNADO` |
-| **F6-Evidencias** | §11.7 | Admin lee la evidencia de una constancia → 200 | Sin token → 401 `NO_AUTENTICADO`; paciente ajeno → 403 `EVIDENCIA_ACCESO_DENEGADO`; nombre inválido → 400 `EVIDENCIA_NOMBRE_INVALIDO`; inexistente → 404 `EVIDENCIA_NO_ENCONTRADA` |
+| **F6-Evidencias** | §11.7, §14.2.6 | Admin y repartidor leen la evidencia → 200 con los bytes; paciente dueño → 200; la fila guarda tamaño, tipo y SHA-256; `ETag` + `Cache-Control: private`, y 304 con `If-None-Match`; incidencia con foto → 200 | Reconfirmar → 409 `I4_TRANSICION_INVALIDA` y una sola fila en `evidencias`; modificar o borrar una evidencia → lanza y la fila queda intacta; sin token → 401 `NO_AUTENTICADO`; paciente ajeno, sin claim o sondeando un id → 403 `EVIDENCIA_ACCESO_DENEGADO`; rol sin acceso → 403 `ACCESO_DENEGADO`; id inválido o nombre de la fase en disco → 400 `EVIDENCIA_NOMBRE_INVALIDO`; inexistente → 404 `EVIDENCIA_NO_ENCONTRADA` |
 | **F7-Errores** | §11.9, S19 | — | Cuerpo inválido → 400 `SOLICITUD_INVALIDA`; rol insuficiente → 403 `ACCESO_DENEGADO`; ninguna entrada realista devuelve 500 |
 
 Mínimo exigido: dos flujos completos con su camino incorrecto. Los pasos exactos, los cuerpos y los códigos salen de §11, §12 y §13 de este documento; si al escribir un test alguno no coincide con el código, es una incoherencia y se registra.
@@ -2146,7 +2176,7 @@ Las seis fases de §15.1 del maestro aterrizadas en BC6. **Ninguna fase empieza 
 4. Los índices de §14.3, en particular el **único filtrado** que respalda I11.
 5. Repositorios y `PaqueteRecibidoStore`; `UnitOfWork` con el orden publicar-antes-de-guardar.
 6. `Queries/`: los siete handlers de lectura más `QueryDtoMapper`, comparando siempre el **id tipado completo** en cada `Where`.
-7. `LoggingIntegrationEventPublisher`, `LocalEvidenciaStorage`, `ExceptionHandlingMiddleware` y `DependencyInjection`.
+7. `LoggingIntegrationEventPublisher`, `LocalEvidenciaStorage` (reemplazado por `PostgresEvidenciaStorage` en S25), `ExceptionHandlingMiddleware` y `DependencyInjection`.
 
 **Condición de cierre verificable:**
 
@@ -2162,13 +2192,13 @@ La migración se genera **sin errores** —el fallo típico de esta fase es el c
 
 **Qué se construye, en orden:**
 
-1. `Program.cs`: `CultureInfo.InvariantCulture` **en la primera línea**, antes del builder; `AddJsonOptions` con `JsonStringEnumConverter`; Swagger; `AddApplication()` y `AddInfrastructure()`; migraciones automáticas solo en `Development`; creación del directorio `evidencias` y `UseStaticFiles`; el middleware de excepciones **antes** de `MapControllers`.
+1. `Program.cs`: `CultureInfo.InvariantCulture` **en la primera línea**, antes del builder; `AddJsonOptions` con `JsonStringEnumConverter`; Swagger; `AddApplication()` y `AddInfrastructure()`; migraciones automáticas solo en `Development`; creación del directorio `evidencias` y `UseStaticFiles` (los dos desaparecen con INC-5 y S25); el middleware de excepciones **antes** de `MapControllers`.
 2. Los siete controllers de §11, todos finos.
 3. `launchSettings.json` con `http://localhost:5060`.
 
 **Condición de cierre verificable:** la API levanta, `/swagger` responde, y se ejecuta manualmente esta secuencia **contra PostgreSQL real y con coordenadas reales**:
 
-registrar repartidor → `POST /api/integracion/paquetes-listos` con 3 a 5 paquetes dispersos → crear ruta → optimizar → **verificar que el `orden` resultante tiene sentido geográfico** (las paradas cercanas entre sí quedan consecutivas) → confirmar una entrega con archivo y `coordenadasConfirmacion` → comprobar que `GET /evidencias/{archivo}` devuelve la imagen → registrar una incidencia con `motivo=DIRECCION_NO_ENCONTRADA` → completar la ruta → y los tres casos negativos que más se equivocan: **I4 resolviendo dos veces la misma parada (409), I3 iniciando una ruta sin optimizar (409) y `RUTA_NO_ENCONTRADA` con un id inexistente (404)**.
+registrar repartidor → `POST /api/integracion/paquetes-listos` con 3 a 5 paquetes dispersos → crear ruta → optimizar → **verificar que el `orden` resultante tiene sentido geográfico** (las paradas cercanas entre sí quedan consecutivas) → confirmar una entrega con archivo y `coordenadasConfirmacion` → comprobar que `GET /evidencias/{evidenciaId}` devuelve la imagen → registrar una incidencia con `motivo=DIRECCION_NO_ENCONTRADA` → completar la ruta → y los tres casos negativos que más se equivocan: **I4 resolviendo dos veces la misma parada (409), I3 iniciando una ruta sin optimizar (409) y `RUTA_NO_ENCONTRADA` con un id inexistente (404)**.
 
 Si la incidencia con motivo compuesto devuelve 500, el fallo es el binding de enums de §11.4 y se corrige antes de cerrar la fase, no después.
 
@@ -2219,11 +2249,11 @@ Solo decisiones reales, cada una con su alternativa descartada y su coste. **Una
 | Decisión | Alternativa descartada | Motivo y coste asumido |
 |---|---|---|
 | Evidencia con **upload de archivo real** | Guardar solo una URL provista por el cliente, o un simple `bool entregado` | **Es la decisión central del microservicio.** El enunciado dice que «se han reportado de que el paciente no recibió su alimentación ya que **no se tienen constancias** de las entregas». Un booleano es exactamente lo que ya existía: la palabra del repartidor contra la del paciente, sin nada detrás. Una URL sin archivo tampoco prueba nada — el cliente podría inventarla. **Solo un archivo que el propio sistema recibió, guardó y sirve** convierte la constancia en prueba. **Coste:** hay que gestionar almacenamiento de binarios, y los dos endpoints de entrega son multipart en vez de JSON |
-| Archivo en **disco**, metadatos en base | Guardar el binario en una columna `bytea` | Mantiene las filas pequeñas, permite servir la imagen con el pipeline de archivos estáticos y no arrastra megabytes en cada consulta del historial de constancias. **Coste:** base de datos y sistema de archivos pueden desincronizarse; un archivo huérfano no rompe nada, pero una URL sin archivo detrás sí |
-| Almacenamiento local **tras el puerto `IEvidenciaStorage`** | S3 o MinIO desde el inicio | El puerto permite cambiar la implementación sin tocar dominio ni aplicación. Introducir almacenamiento externo ahora añade infraestructura sin valor para el alcance actual. **Coste:** las evidencias viven en el disco del proceso y no sobreviven a un despliegue en otra máquina |
-| Nombre de archivo `{paradaId}-{timestamp}{ext}` | Un `Guid` nuevo por archivo | El prefijo agrupa en disco todos los archivos de una misma parada bajo el mismo identificador que aparece en el evento de integración, de modo que una auditoría los localiza sin consultar la base. El timestamp en milisegundos evita colisiones. **Coste:** el nombre revela el `paradaId`, lo que es aceptable porque no es un secreto |
+| Binario en PostgreSQL, en una tabla **`evidencias` (`bytea`) propia** (S25, decisión del usuario en L19) | Archivo en disco con metadatos en base (la fase del Módulo 4), o S3/MinIO | La evidencia se escribe en **la misma transacción** que la constancia o la incidencia: un rechazo del dominio no deja nada, y nunca hay una URL sin evidencia detrás. Viaja con los backups de la base y no depende del disco del contenedor. Al estar en su propia tabla, las filas de `paradas_entrega` siguen pequeñas: el historial de constancias no arrastra megabytes. **Coste:** la base crece con las imágenes (máximo 5 MB cada una) y cada lectura pasa por la base |
+| Almacenamiento **tras el puerto `IEvidenciaStorage`** | Acceder a la tabla desde los handlers | El puerto permitió pasar del disco a PostgreSQL (S25) sin tocar dominio ni aplicación, y permitiría pasar a S3/MinIO de la misma forma. **Coste:** la implementación debe respetar que no guarda: el commit es del `UnitOfWork` |
+| URL `/evidencias/{evidenciaId}` con un `Guid` nuevo por evidencia | El nombre `{paradaId}-{timestamp}{ext}` de la fase en disco | El id es la PK de la fila y se valida con `TryParse`; no hay rutas de archivo que sanear. Las evidencias de una parada se agrupan por `parada_id`, que lleva índice. **Coste:** las URLs de la fase en disco dejan de servirse (400); no se importan |
 | Evidencia **obligatoria al confirmar, opcional al reportar** | Obligatoria en ambos, u opcional en ambos | Una constancia sin prueba no resuelve el reclamo, que es todo el motivo de RN-16. Una incidencia por paciente ausente puede no tener **nada que fotografiar**, y exigirla empujaría al repartidor a inventar una evidencia o, peor, a no reportar y dejar el fallo invisible. **Coste:** dos endpoints casi idénticos con reglas distintas, que hay que documentar para que no parezca un descuido |
-| El archivo se guarda **antes** de validar el estado del agregado | Cargar el agregado, validar, guardar el archivo y volver a validar | La alternativa exige revalidar porque el estado pudo cambiar entre ambas comprobaciones: es una transacción distribuida entre PostgreSQL y el sistema de archivos por unos kilobytes. **Coste:** un rechazo por I4 deja un archivo huérfano en disco, localizable por su prefijo `{paradaId}-` |
+| La evidencia se registra **antes** de validar el estado del agregado, sin guardar | Cargar el agregado, validar y registrar la evidencia después | La URL hace falta para construir la constancia, y como el storage solo agrega la fila a la unidad de trabajo, un rechazo por I4, I5 o I14 no guarda nada. **Coste:** el contenido se lee a memoria antes de saber si la transición es válida |
 | `GET /api/constancias` correlaciona por **`pacienteId`**, con el nombre como filtro auxiliar | Buscar solo por nombre del paciente | Los nombres no son únicos, cambian, se escriben de varias formas y **fallan en silencio encontrando a otra persona** (§9.3). **Coste:** la mesa de reclamos necesita resolver el identificador del paciente antes de la búsqueda formal |
 
 ### 18.4 Integración y contratos
@@ -2379,7 +2409,7 @@ Esta sección aplica el camino de evolución de §10.6 del maestro para la defen
 | `POST /api/integracion/paquetes-listos` | `PaquetesListosManejador`, a través de `ConsumidorEventosIntegracion`: cola `ms-logistica.eventos`, routing key `paquetes.listos`, inbox `eventos_procesados` y DLQ `ms-logistica.eventos.dlq`. Envía el mismo `ProcesarPaquetesListosCommand`, así que **I12 sigue intacta**. **`IntegracionController` se eliminó** |
 | Sin autenticación | JWT emitido por el API Gateway (claim `rol`). Rutas: `admin` y `repartidor` (crear, optimizar, completar y cancelar, solo `admin`). Paradas: `admin` y `repartidor` (HU-40/HU-41). Resto: `admin` |
 | Sin descubrimiento | Registro en Consul como `ms-logistica`, con health check `GET /health` |
-| Solo PostgreSQL en Docker | `Dockerfile` y `docker-compose.yml` propios, con un volumen para `/evidencias`. Migraciones al arrancar con `Database:MigrarAlArrancar=true` |
+| Solo PostgreSQL en Docker | `Dockerfile` y `docker-compose.yml` propios, sin volumen de evidencias: viven en PostgreSQL (S25). Migraciones al arrancar con `Database:MigrarAlArrancar=true` |
 
 Eventos que publica, con las mismas formas de §9:
 

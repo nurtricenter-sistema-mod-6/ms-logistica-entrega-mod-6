@@ -342,7 +342,7 @@ traducir un `DomainException` (§11 y §13 `docs/DESIGN.md`).
 | Reportar una incidencia en una parada | HU-41 | `POST` | `/api/rutas/{rutaId}/paradas/{paradaId}/incidencia` |
 | Consultar el estado en vivo de las entregas del día | HU-42 | `GET` | `/api/entregas?fecha=` |
 | Consultar el historial de constancias | HU-44 | `GET` | `/api/constancias?desde=&hasta=&pacienteId=` |
-| Servir el archivo de evidencia subido | soporte de RN-16 | `GET` | `/evidencias/{archivo}` |
+| Servir la evidencia subida (guardada en PostgreSQL, S25) | soporte de RN-16 | `GET` | `/evidencias/{evidenciaId}` |
 
 `confirmar` e `incidencia` son los **únicos dos** endpoints `multipart/form-data` del
 microservicio; todos los demás son JSON. El detalle de cuerpos y códigos de error de cada uno
