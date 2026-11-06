@@ -11,12 +11,12 @@ description: >
 
 Genérica: no nombra pares, eventos ni códigos de error de ningún microservicio en
 particular. Todo dato específico se lee en tiempo de ejecución de `docs/SISTEMA.md`,
-`docs/DESIGN.md` y `docs/testing/MAPA-CONTRACT-TESTS.md` del repositorio donde se esté
+`docs/DESIGN.md` (§15.5, pares de contrato) del repositorio donde se esté
 trabajando.
 
 ## Procedimiento
 
-1. Recibe un par tal como aparece en `docs/testing/MAPA-CONTRACT-TESTS.md` — o, si
+1. Recibe un par tal como aparece en `docs/DESIGN.md` §15.5 — o, si
    llega un informe de revisión, la lista de filas que señala.
 2. Lee `.claude/rules/contract-tests.md` completo y localiza la fila o filas del par en
    el MAPA, incluida su columna «Transporte».

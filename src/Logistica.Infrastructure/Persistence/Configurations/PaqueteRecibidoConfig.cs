@@ -9,6 +9,8 @@ public sealed class PaqueteRecibidoConfig : IEntityTypeConfiguration<PaqueteReci
 {
     public void Configure(EntityTypeBuilder<PaqueteRecibido> builder)
     {
+        Auditoria.Configurar(builder); // S23 (§14.2.5)
+
         builder.ToTable("paquetes_recibidos");
 
         // Clave natural de idempotencia (I12): el valor lo elige BC5, nunca la base.

@@ -8,8 +8,24 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Logistica.Infrastructure.Persistence;
 
-public sealed class LogisticaDbContext(DbContextOptions<LogisticaDbContext> options) : DbContext(options)
+public sealed class LogisticaDbContext(DbContextOptions<LogisticaDbContext> options, TimeProvider? reloj = null) : DbContext(options)
 {
+    // S23 (§14.2.5): every SaveChanges stamps the audit dates, whoever calls it (UnitOfWork,
+    // PaqueteRecibidoStore, the inbox).
+    private readonly TimeProvider _reloj = reloj ?? TimeProvider.System;
+
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        Auditoria.Aplicar(ChangeTracker, _reloj);
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        Auditoria.Aplicar(ChangeTracker, _reloj);
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
     public DbSet<RutaEntrega> Rutas => Set<RutaEntrega>();
     public DbSet<Repartidor> Repartidores => Set<Repartidor>();
     public DbSet<PaqueteRecibido> PaquetesRecibidos => Set<PaqueteRecibido>();

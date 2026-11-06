@@ -10,4 +10,6 @@ public sealed record RutaDetalleDto(
     bool Optimizada, // derivada en el mapeo: hay paradas y todas tienen Orden >= 1 (§10.2)
     decimal DistanciaTotalKm,
     int TiempoEstimadoMin,
-    IReadOnlyCollection<ParadaDetalleDto> Paradas);
+    IReadOnlyCollection<ParadaDetalleDto> Paradas,
+    DateTimeOffset FechaCreacion, // S23: Bolivia time (UTC-4)
+    DateTimeOffset FechaModificacion);

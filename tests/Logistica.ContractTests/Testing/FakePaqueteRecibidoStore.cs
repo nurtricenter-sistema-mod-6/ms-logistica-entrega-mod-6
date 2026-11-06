@@ -27,6 +27,16 @@ public sealed class FakePaqueteRecibidoStore : IPaqueteRecibidoStore
 
     public Task MarcarPorAsignarAsync(IReadOnlyCollection<Guid> paqueteIds, CancellationToken ct = default) => Task.CompletedTask;
 
+    public Task<IReadOnlyCollection<PaqueteRecibido>> ObtenerPorContratoAsync(Guid contratoCateringId, CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyCollection<PaqueteRecibido>>(Capturados.Where(p => p.ContratoCateringId == contratoCateringId).ToList());
+
+    public Task<IReadOnlyCollection<PaqueteRecibido>> ObtenerPorPacienteYFechasAsync(
+        Guid pacienteId, IReadOnlyCollection<DateOnly> fechas, CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyCollection<PaqueteRecibido>>(
+            Capturados.Where(p => p.PacienteId == pacienteId && fechas.Contains(p.FechaEntrega)).ToList());
+
+    public Task MarcarDescartadosAsync(IReadOnlyCollection<Guid> paqueteIds, CancellationToken ct = default) => Task.CompletedTask;
+
     public Task<IReadOnlyCollection<PaqueteRecibido>> ConsultarAsync(DateOnly fecha, EstadoAsignacion? estado, CancellationToken ct = default) =>
         Task.FromResult<IReadOnlyCollection<PaqueteRecibido>>(Capturados);
 }

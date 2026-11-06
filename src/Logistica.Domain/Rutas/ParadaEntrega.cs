@@ -17,6 +17,10 @@ public sealed class ParadaEntrega : Entity
     public ConstanciaEntrega? Constancia { get; private set; }
     public IncidenciaEntrega? Incidencia { get; private set; }
 
+    // S23 (§14.2.5 DESIGN.md): set by the persistence layer on insert and on every update.
+    public DateTimeOffset FechaCreacion { get; private set; }
+    public DateTimeOffset FechaModificacion { get; private set; }
+
     private ParadaEntrega() { } // EF Core
 
     // Ningun Guid externo llega al constructor de un agregado (§5.3, JOSECO §2.3): se genera aqui.
@@ -38,6 +42,12 @@ public sealed class ParadaEntrega : Entity
             throw new DomainException(ParadaEntregaErrors.OrdenInvalido()); // I8 (RN-13, RN-15)
 
         Orden = orden;
+    }
+
+    // I15: after stops leave the route, the order is recalculated by the next Optimizar().
+    internal void ReiniciarOrden()
+    {
+        Orden = 0;
     }
 
     internal void MarcarEnCamino()

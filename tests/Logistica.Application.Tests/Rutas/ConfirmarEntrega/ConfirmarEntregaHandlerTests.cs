@@ -10,7 +10,7 @@ namespace Logistica.Application.Tests.Rutas.ConfirmarEntrega;
 // excedido). La unica invariante de orquestacion propia de este handler es
 // EVIDENCIA_ARCHIVO_REQUERIDO (RN-16): I4/I5 se prueban integros en Domain (§6.2). Los codigos
 // EVIDENCIA_EXTENSION_NO_PERMITIDA y EVIDENCIA_TAMANO_EXCEDIDO son la resolucion CERRADA de
-// docs/INCOHERENCIAS.md INC-1 (D-09 §19.2 Opcion A): MAPA-UNIT-TESTS.md §2 deja constancia de que
+// LOG-INC-1 (../../INCOHERENCIAS.md; D-09 §19.2 Opcion A): el plan de pruebas deja constancia de que
 // no aparecen en la tabla de DESIGN.md §13.1/§13.2 porque esa tabla no se actualizo tras cerrar
 // la incoherencia; el catalogo real, tal como lo declara RutaErrors, es el que se usa aqui.
 [Trait("Capa", "Unit")]

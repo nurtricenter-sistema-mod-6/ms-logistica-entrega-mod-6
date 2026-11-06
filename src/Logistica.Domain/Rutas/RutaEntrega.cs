@@ -21,6 +21,10 @@ public sealed class RutaEntrega : AggregateRoot
     public int TiempoEstimadoMin { get; private set; }
     public IReadOnlyCollection<ParadaEntrega> Paradas => _paradas.AsReadOnly();
 
+    // S23 (§14.2.5 DESIGN.md): set by the persistence layer on insert and on every update.
+    public DateTimeOffset FechaCreacion { get; private set; }
+    public DateTimeOffset FechaModificacion { get; private set; }
+
     private RutaEntrega() { } // EF Core
 
     private RutaEntrega(Guid id, DateOnly fecha, RepartidorId repartidorId) : base(id)
@@ -185,6 +189,40 @@ public sealed class RutaEntrega : AggregateRoot
         Estado = EstadoRuta.CANCELADA;
 
         AddDomainEvent(new RutaCancelada(RutaId, RepartidorId, motivo, paqueteIdsNoResueltos));
+    }
+
+    // I15 (§6.1, §9.2.2 DESIGN.md): the contract or the delivery date of these packages was
+    // cancelled. Only a PENDIENTE route gives them up; the remaining stops must be optimized
+    // again (I3), and a route left without stops is cancelled (I1, I13).
+    public IReadOnlyCollection<PaqueteId> RetirarParadas(IReadOnlyCollection<PaqueteId> paqueteIds, string motivo)
+    {
+        if (Estado != EstadoRuta.PENDIENTE)
+            throw new DomainException(RutaErrors.NoPendienteParaRetiro()); // I15
+
+        if (string.IsNullOrWhiteSpace(motivo))
+            throw new DomainException(RutaErrors.MotivoRetiroRequerido()); // I15
+
+        var aRetirar = _paradas.Where(p => paqueteIds.Contains(p.PaqueteId) && !p.EstaResuelta()).ToList();
+        if (aRetirar.Count == 0)
+            return Array.Empty<PaqueteId>();
+
+        foreach (var parada in aRetirar)
+            _paradas.Remove(parada);
+
+        foreach (var parada in _paradas)
+            parada.ReiniciarOrden();
+
+        _optimizada = false; // I15 -> I3: the remaining route has to be optimized again
+        DistanciaTotalKm = 0m;
+        TiempoEstimadoMin = 0;
+
+        var retiradas = aRetirar.Select(p => p.PaqueteId).ToList();
+        AddDomainEvent(new ParadasRetiradas(RutaId, retiradas, motivo));
+
+        if (_paradas.Count == 0)
+            Cancelar(motivo); // I15 -> I1, I13: a route cannot live without stops
+
+        return retiradas;
     }
 
     public ParadaEntrega? ObtenerSiguienteParada() =>

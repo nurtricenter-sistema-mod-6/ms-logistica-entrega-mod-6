@@ -9,7 +9,6 @@ using Logistica.WebApi.ServiceDiscovery;
 using MediatR;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.FileProviders;
 using Microsoft.IdentityModel.Tokens;
 
 CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
@@ -57,6 +56,32 @@ builder.Services
             NameClaimType = "name",
             ClockSkew = TimeSpan.FromSeconds(30),
         };
+        // §11.9 (S19): 401 and 403 also answer {codigo, mensaje}.
+        options.Events = new JwtBearerEvents
+        {
+            OnChallenge = async context =>
+            {
+                context.HandleResponse();
+                await RespuestasDeError.EscribirAsync(context.Response, StatusCodes.Status401Unauthorized,
+                    "NO_AUTENTICADO", "Se requiere un token valido emitido por el API Gateway");
+            },
+            OnForbidden = context => RespuestasDeError.EscribirAsync(context.Response, StatusCodes.Status403Forbidden,
+                "ACCESO_DENEGADO", "El rol del usuario no permite esta operacion"),
+        };
+    });
+
+// §11.9 (S19): a body or route value that does not bind answers 400 {codigo, mensaje}.
+builder.Services.Configure<Microsoft.AspNetCore.Mvc.ApiBehaviorOptions>(options =>
+    options.InvalidModelStateResponseFactory = context =>
+    {
+        var detalle = context.ModelState
+            .Where(e => e.Value?.Errors.Count > 0)
+            .Select(e => e.Key)
+            .FirstOrDefault();
+        var mensaje = string.IsNullOrEmpty(detalle)
+            ? "La solicitud no es valida"
+            : $"El campo '{detalle}' no tiene un valor valido";
+        return new Microsoft.AspNetCore.Mvc.BadRequestObjectResult(new { codigo = "SOLICITUD_INVALIDA", mensaje });
     });
 builder.Services.AddAuthorization();
 
@@ -81,20 +106,32 @@ if (app.Environment.IsDevelopment() || app.Configuration.GetValue("Database:Migr
     db.Database.Migrate();
 }
 
-var carpetaEvidencias = Path.Combine(app.Environment.ContentRootPath, "evidencias");
-Directory.CreateDirectory(carpetaEvidencias);
-app.UseStaticFiles(new StaticFileOptions
+// §11.7 DESIGN.md (INC-5): evidences are no longer public static files; EvidenciasController
+// serves them behind authentication at the same /evidencias/{archivo} URL.
+Directory.CreateDirectory(Path.Combine(app.Environment.ContentRootPath, "evidencias"));
+
+// §11.9 (S19): first in the pipeline, so every failure below it answers {codigo, mensaje}.
+app.UseMiddleware<ExceptionHandlingMiddleware>();
+
+// §11.9 (S19): an error produced by the framework without a body (unmatched route, method not
+// allowed) also answers {codigo, mensaje}.
+app.UseStatusCodePages(async context =>
 {
-    FileProvider = new PhysicalFileProvider(carpetaEvidencias),
-    RequestPath = "/evidencias"
+    var response = context.HttpContext.Response;
+    var (codigo, mensaje) = response.StatusCode switch
+    {
+        StatusCodes.Status404NotFound => ("RECURSO_NO_ENCONTRADO", "El recurso solicitado no existe"),
+        StatusCodes.Status405MethodNotAllowed => ("METODO_NO_PERMITIDO", "El metodo HTTP no esta permitido en este recurso"),
+        StatusCodes.Status415UnsupportedMediaType => ("SOLICITUD_INVALIDA", "El tipo de contenido de la solicitud no es valido"),
+        _ => ("SOLICITUD_INVALIDA", "La solicitud no es valida"),
+    };
+    await RespuestasDeError.EscribirAsync(response, response.StatusCode, codigo, mensaje);
 });
 
 app.UseHttpsRedirection();
 
 app.UseAuthentication();
 app.UseAuthorization();
-
-app.UseMiddleware<ExceptionHandlingMiddleware>();
 
 app.MapHealthChecks("/health");
 app.MapControllers();

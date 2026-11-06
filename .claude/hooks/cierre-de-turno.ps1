@@ -49,11 +49,11 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 # --- 3. Protocolo de incoherencias ---
-$inc = Join-Path $raiz 'docs\INCOHERENCIAS.md'
+$inc = Join-Path $raiz '..\..\INCOHERENCIAS.md'  # registro unico del repositorio
 if (Test-Path $inc) {
     $abiertas = (Select-String -Path $inc -Pattern 'Estado:\*\*\s*ABIERTA' -AllMatches).Count
     if ($abiertas -gt 0) {
-        @{ systemMessage = "Recordatorio: $abiertas incoherencia(s) ABIERTA(s) en docs/INCOHERENCIAS.md. No se cierran solas y no las cierra Claude." } | ConvertTo-Json
+        @{ systemMessage = "Recordatorio: $abiertas incoherencia(s) ABIERTA(s) en INCOHERENCIAS.md (raiz del repositorio). No se cierran solas y no las cierra Claude." } | ConvertTo-Json
         exit 0
     }
 }

@@ -30,7 +30,7 @@ Objetivo recibido: `$ARGUMENTS`.
 
 ## Si `$ARGUMENTS` es `"todo"`
 
-Recorre las filas pendientes de `docs/testing/MAPA-UNIT-TESTS.md`, en el orden
+Recorre los objetivos pendientes de `docs/DESIGN.md` §15.1–15.2, en el orden
 de su sección «Orden de ataque», repitiendo los pasos 1-4 de arriba por cada
 una. Una fila que sigue atascada tras las 2 vueltas se anota con el motivo y no
 bloquea a las siguientes; se continúa con el resto y se informa al final qué

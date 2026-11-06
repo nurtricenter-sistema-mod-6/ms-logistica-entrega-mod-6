@@ -1,5 +1,6 @@
 ﻿using Logistica.Application.Abstractions;
 using Logistica.Application.PaquetesRecibidos;
+using Logistica.Application.Rutas.RetirarEntregasCanceladas;
 using Logistica.Domain.Repartidores;
 using Logistica.Domain.Rutas;
 using Logistica.Infrastructure.Messaging;
@@ -11,6 +12,7 @@ using Joseco.DDD.Core.Abstractions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Logistica.Infrastructure;
 
@@ -18,6 +20,7 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddLogisticaInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
+        services.TryAddSingleton(TimeProvider.System); // S21/S23: injectable clock
         services.AddDbContext<LogisticaDbContext>(options =>
             options.UseNpgsql(configuration.GetConnectionString("Postgres")));
 
@@ -36,6 +39,9 @@ public static class DependencyInjection
         services.AddScoped<IIntegrationEventPublisher, OutboxIntegrationEventPublisher>();
         services.AddHostedService<OutboxPublisherBackgroundService>();
         services.AddScoped<IManejadorEventoIntegracion, PaquetesListosManejador>();
+        services.AddScoped<IManejadorEventoIntegracion, ContratoCanceladoManejador>();
+        services.AddScoped<IManejadorEventoIntegracion, CalendarioCanceladoManejador>();
+        services.AddSingleton<ProcesadorMensajeIntegracion>();
         services.AddHostedService<ConsumidorEventosIntegracion>();
 
         return services;

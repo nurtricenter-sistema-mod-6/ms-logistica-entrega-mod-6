@@ -6,7 +6,7 @@ namespace Logistica.Infrastructure.Storage;
 // §18.3 DESIGN.md: almacenamiento local tras el puerto IEvidenciaStorage, sustituible por
 // S3/MinIO despues sin tocar Domain ni Application.
 //
-// INC-1 (docs/INCOHERENCIAS.md), Opcion A: el guard de extension/tamano de la desviacion D-09
+// LOG-INC-1 (../../INCOHERENCIAS.md), Opcion A: el guard de extension/tamano de la desviacion D-09
 // (§19.2 DESIGN.md) vive en Application (EvidenciaArchivoValidator), no aqui. Esta clase recibe
 // el stream ya validado.
 public sealed class LocalEvidenciaStorage(IHostEnvironment environment) : IEvidenciaStorage

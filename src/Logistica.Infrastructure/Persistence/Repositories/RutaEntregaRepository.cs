@@ -17,4 +17,10 @@ public sealed class RutaEntregaRepository(LogisticaDbContext context) : IRutaEnt
     }
 
     public async Task AddAsync(RutaEntrega entity) => await context.Rutas.AddAsync(entity);
+
+    public async Task<IReadOnlyCollection<RutaEntrega>> ObtenerPendientesAsync(CancellationToken ct = default) =>
+        await context.Rutas
+            .Include("_paradas")
+            .Where(r => r.Estado == EstadoRuta.PENDIENTE)
+            .ToListAsync(ct);
 }

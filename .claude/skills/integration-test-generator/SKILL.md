@@ -11,12 +11,12 @@ description: >
 
 Genérica: no nombra flujos, endpoints ni códigos de error de ningún
 microservicio en particular. Todo dato específico se lee en tiempo de
-ejecución de `docs/DESIGN.md` y `docs/testing/MAPA-INTEGRATION-TESTS.md` del
+ejecución de `docs/DESIGN.md` (§15.4, tabla de flujos) del
 repositorio donde se esté trabajando.
 
 ## Procedimiento
 
-1. Recibe un flujo tal como aparece en `docs/testing/MAPA-INTEGRATION-TESTS.md`
+1. Recibe un flujo tal como aparece en `docs/DESIGN.md` §15.4
    — o, si llega un informe de revisión, la lista de filas que señala.
 2. Lee `.claude/rules/integration-tests.md` completo y localiza la fila o filas
    del flujo en el MAPA.

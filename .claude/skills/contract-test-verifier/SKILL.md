@@ -40,5 +40,5 @@ particular. Todo dato específico se contrasta en tiempo de ejecución contra
 
 - No edita nada. No tiene permiso de escritura ni de edición.
 - Si sospecha una incoherencia entre la especificación y el código, la señala en una
-  nota aparte del informe. No la registra en `docs/INCOHERENCIAS.md`: eso corresponde a
+  nota aparte del informe. No la registra en `../../INCOHERENCIAS.md`: eso corresponde a
   `contract-test-generator` o al usuario.

@@ -7,4 +7,6 @@ public sealed record RepartidorDto(
     string TipoVehiculo,
     string Placa,
     int CapacidadPaquetes,
-    bool Disponible);
+    bool Disponible,
+    DateTimeOffset FechaCreacion, // S23: Bolivia time (UTC-4)
+    DateTimeOffset FechaModificacion);

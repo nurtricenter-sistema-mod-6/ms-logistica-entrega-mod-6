@@ -1,7 +1,8 @@
-using System.Net.Http.Json;
+﻿using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Logistica.Application.Abstractions;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Logistica.IntegrationTests.Setup;
@@ -46,11 +47,23 @@ public static class PrecondicionHelper
     /// POR_ASIGNAR y devuelve el paqueteId generado por el caller. Se invoca el mismo
     /// manejador que usa el consumidor, con el payload JSON del contrato, sin broker.
     /// </summary>
-    public static async Task<Guid> CrearPaqueteAsync(LogisticaWebApplicationFactory factory, DateOnly fecha)
+    public static async Task<Guid> CrearPaqueteAsync(
+        WebApplicationFactory<Program> factory, DateOnly fecha, Guid? pacienteId = null, Guid? contratoCateringId = null)
     {
         var paqueteId = Guid.NewGuid();
-        var pacienteId = Guid.NewGuid();
-        var contratoCateringId = Guid.NewGuid();
+        var json = PaquetesListosJson(paqueteId, pacienteId ?? Guid.NewGuid(), contratoCateringId ?? Guid.NewGuid(), fecha);
+
+        using var scope = factory.Services.CreateScope();
+        var manejador = scope.ServiceProvider.GetServices<IManejadorEventoIntegracion>()
+            .Single(m => m.RoutingKey == "paquetes.listos");
+        await manejador.ManejarAsync(json, CancellationToken.None);
+
+        return paqueteId;
+    }
+
+    /// <summary>Payload de paquetes.listos con un solo paquete, tal como lo publica BC5.</summary>
+    public static string PaquetesListosJson(Guid paqueteId, Guid pacienteId, Guid contratoCateringId, DateOnly fecha)
+    {
         var fechaStr = fecha.ToString("yyyy-MM-dd");
 
         var direccion = new
@@ -87,12 +100,7 @@ public static class PrecondicionHelper
             }
         };
 
-        using var scope = factory.Services.CreateScope();
-        var manejador = scope.ServiceProvider.GetServices<IManejadorEventoIntegracion>()
-            .Single(m => m.RoutingKey == "paquetes.listos");
-        await manejador.ManejarAsync(JsonSerializer.Serialize(body, EventoOpts), CancellationToken.None);
-
-        return paqueteId;
+        return JsonSerializer.Serialize(body, EventoOpts);
     }
 
     /// <summary>

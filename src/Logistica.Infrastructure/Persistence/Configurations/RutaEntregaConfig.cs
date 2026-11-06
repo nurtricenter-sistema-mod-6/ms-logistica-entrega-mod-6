@@ -9,6 +9,8 @@ public sealed class RutaEntregaConfig : IEntityTypeConfiguration<RutaEntrega>
 {
     public void Configure(EntityTypeBuilder<RutaEntrega> builder)
     {
+        Auditoria.Configurar(builder); // S23 (§14.2.5)
+
         builder.ToTable("rutas");
 
         builder.HasKey(r => r.Id);

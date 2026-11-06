@@ -21,6 +21,15 @@ public interface IPaqueteRecibidoStore
     // I9: al cancelarla, desde ReponerPaquetesAlCancelarRutaPolicy
     public Task MarcarPorAsignarAsync(IReadOnlyCollection<Guid> paqueteIds, CancellationToken ct = default);
 
+    // §9.2.2: packages of a cancelled catering contract, in any state
+    public Task<IReadOnlyCollection<PaqueteRecibido>> ObtenerPorContratoAsync(Guid contratoCateringId, CancellationToken ct = default);
+
+    // §9.2.2: packages of one patient on the cancelled delivery dates, in any state
+    public Task<IReadOnlyCollection<PaqueteRecibido>> ObtenerPorPacienteYFechasAsync(Guid pacienteId, IReadOnlyCollection<DateOnly> fechas, CancellationToken ct = default);
+
+    // §9.2.2: the package is no longer delivered and no route takes it again
+    public Task MarcarDescartadosAsync(IReadOnlyCollection<Guid> paqueteIds, CancellationToken ct = default);
+
     // Alimenta GetPaquetesRecibidosQuery
     public Task<IReadOnlyCollection<PaqueteRecibido>> ConsultarAsync(DateOnly fecha, EstadoAsignacion? estado, CancellationToken ct = default);
 }

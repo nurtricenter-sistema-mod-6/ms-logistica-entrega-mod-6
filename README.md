@@ -382,12 +382,10 @@ pact real, pasa por el handler real) y como **proveedor** de `ms-pacientes`
 (`IncidenciaEntregaRegistrada`) — estos dos últimos por **Pact HTTP** sobre un shim de solo test
 (`tests/Logistica.ContractTests/Testing/PactProviderHost.cs`), porque PactNet 5.0.0/5.0.1 tiene
 un bug abierto que bloquea la verificación de proveedor en modo mensaje
-([pact-net#558](https://github.com/pact-foundation/pact-net/issues/558), ver `docs/INCOHERENCIAS.md`
-INC-2). Los pactos de esos dos pares se autoran en este repositorio como "bootstrap" en nombre
+([pact-net#558](https://github.com/pact-foundation/pact-net/issues/558), ver `LOG-INC-2` en
+`../../INCOHERENCIAS.md`). Los pactos de esos dos pares se autoran en este repositorio como "bootstrap" en nombre
 del consumidor externo, hasta que ese repositorio implemente su propia suite. Ejecutar:
-`dotnet test --filter Capa=Contrato`. Detalle completo, mapa de pares e interacciones, y la
-evidencia de que el proceso de revisión con IA detecta incumplimientos reales:
-`docs/testing/MAPA-CONTRACT-TESTS.md` y `docs/testing/validacion-entorno-contract-tests.md`.
+`dotnet test --filter Capa=Contrato`. Pares e interacciones: `docs/DESIGN.md` §15.5.
 Intercambio de pactos con los repositorios hermanos: `scripts/publicar-pacts.ps1`.
 
 ## 8. Algoritmo de optimización
@@ -411,25 +409,18 @@ detalle completo, con las alternativas descartadas y su costo, está en §18.2 `
 ## 9. Testing
 
 Tres niveles, cada uno con su orquestador de generación (`/unit-tests`, `/integration-tests`,
-`/contract-tests`), su regla (`.claude/rules/*-tests.md`) y su mapa de avance:
+`/contract-tests`), su regla (`.claude/rules/*-tests.md`) y su sección del plan de pruebas:
 
-| Nivel | Casos | Mapa | Comando |
+| Nivel | Casos | Plan | Comando |
 |---|---|---|---|
-| Unit (Domain + Application) | 112 + 32 | `docs/testing/MAPA-UNIT-TESTS.md` | `dotnet test --filter Capa=Unit` |
-| Integración (F1-RutaOptimizada, F2-ConfirmacionDeEntrega, F3-Incidencia; camino correcto e incorrecto) | 8 | `docs/testing/MAPA-INTEGRATION-TESTS.md` | `dotnet test --filter Capa=Integracion` (requiere Docker) |
-| Contrato (Pact) | 4 (1 consumidor real + 3 proveedor vía shim) | `docs/testing/MAPA-CONTRACT-TESTS.md` | `dotnet test --filter Capa=Contrato` |
+| Unit (Domain + Application) | 119 + 44 | `docs/DESIGN.md` §15.1–15.2 | `dotnet test --filter Capa=Unit` |
+| Integración (F1–F8: ruta optimizada, confirmación, incidencia, inbox atómico, cancelaciones, evidencias, errores, auditoría) | 33 | `docs/DESIGN.md` §15.4 | `dotnet test --filter Capa=Integracion` (requiere Docker) |
+| Contrato (Pact) | 4 (1 consumidor real + 3 proveedor vía shim) | `docs/DESIGN.md` §15.5 | `dotnet test --filter Capa=Contrato` |
 
 **Cobertura:** 93.8% líneas / 93.7% ramas sobre Domain+Application (umbral exigido: 80%).
 Reporte HTML completo en `docs/testing/coverage/index.html`; regenerar con
 `powershell -File scripts/test-cobertura.ps1`.
 
-**Evidencia de rigor del proceso de generación con IA:** `docs/testing/validacion-entorno.md`
-(unit tests) y `docs/testing/validacion-entorno-contract-tests.md` (contract tests) documentan
-una prueba de sabotaje: una copia con violaciones introducidas a propósito, para confirmar que
-el agente revisor (`test-reviewer` / `pact-reviewer`) las detecta en vez de aprobar por defecto.
-
-**Guía de defensa técnica:** `docs/testing/defensa/INDICE.md` explica, test por test, qué
-invariante o flujo cubre y por qué está diseñado así.
 
 ## 10. Puesta en marcha
 

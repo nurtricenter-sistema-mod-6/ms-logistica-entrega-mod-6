@@ -39,8 +39,8 @@ detrás de un endpoint HTTP synthetic. Nunca se añade un endpoint de producció
 
 **Por qué:** acuerdo de proyecto tras verificar en código que la verificación de
 proveedor de PactNet 5 en modo mensaje puede estar bloqueada por un bug ajeno al
-repositorio (ver `docs/INCOHERENCIAS.md` de cada repositorio para el caso concreto). La
-alternativa HTTP ya estaba prevista como salida de emergencia en `DECISIONES.md`
+repositorio (ver `LOG-INC-2` en `../../INCOHERENCIAS.md`). La
+alternativa HTTP ya estaba prevista como salida de emergencia en las decisiones del proyecto
 (INC-S39): «si el docente exige HTTP, esta es la alternativa, y se implementa sobre el
 mismo par mínimo» — aquí se reutiliza esa misma alternativa técnica, con una causa
 distinta (un bug verificado, no una exigencia del docente).

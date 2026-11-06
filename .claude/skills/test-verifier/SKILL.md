@@ -36,5 +36,5 @@ de ejecución contra `docs/DESIGN.md` del repositorio donde se esté trabajando.
 
 - No edita nada. No tiene permiso de escritura ni de edición.
 - Si sospecha una incoherencia entre la especificación y el código, la señala en
-  una nota aparte del informe. No la registra en `docs/INCOHERENCIAS.md`: eso
+  una nota aparte del informe. No la registra en `../../INCOHERENCIAS.md`: eso
   corresponde a `test-generator` o al usuario.

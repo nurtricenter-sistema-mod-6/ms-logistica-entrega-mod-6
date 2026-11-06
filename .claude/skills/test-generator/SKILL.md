@@ -11,12 +11,12 @@ description: >
 
 Genérica: no nombra agregados, Value Objects, invariantes ni códigos de error de
 ningún microservicio en particular. Todo dato específico se lee en tiempo de
-ejecución de `docs/DESIGN.md` y `docs/testing/MAPA-UNIT-TESTS.md` del repositorio
+ejecución de `docs/DESIGN.md` (§6 invariantes, §15.1–15.2 plan de pruebas) del repositorio
 donde se esté trabajando.
 
 ## Procedimiento
 
-1. Recibe un objetivo tal como aparece en `docs/testing/MAPA-UNIT-TESTS.md` — o,
+1. Recibe un objetivo tal como aparece en `docs/DESIGN.md` §15.1–15.2 — o,
    si llega un informe de revisión, la lista de filas que señala.
 2. Lee `.claude/rules/unit-tests.md` completo y localiza la fila o filas del
    objetivo en el MAPA.

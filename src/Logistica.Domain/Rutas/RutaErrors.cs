@@ -43,6 +43,12 @@ public static class RutaErrors
     public static Error MotivoRequerido() =>
         new("I13_MOTIVO_REQUERIDO", "El motivo de cancelacion es obligatorio", ErrorType.Validation); // I13 (RN-13)
 
+    public static Error NoPendienteParaRetiro() =>
+        new("I15_RUTA_NO_PENDIENTE_PARA_RETIRO", "Solo se pueden retirar paradas de una ruta pendiente", ErrorType.Conflict); // I15
+
+    public static Error MotivoRetiroRequerido() =>
+        new("I15_MOTIVO_REQUERIDO", "El motivo del retiro de paradas es obligatorio", ErrorType.Validation); // I15
+
     public static Error ParadaNoEncontrada() =>
         new("PARADA_NO_ENCONTRADA", "La parada indicada no pertenece a esta ruta", ErrorType.Validation); // precondicion del comando, nunca NotFound
 
@@ -51,6 +57,16 @@ public static class RutaErrors
 
     public static Error EvidenciaArchivoRequerido() =>
         new("EVIDENCIA_ARCHIVO_REQUERIDO", "El archivo de evidencia es obligatorio para confirmar la entrega", ErrorType.Validation); // RN-16
+
+    public static Error EvidenciaNombreInvalido() =>
+        new("EVIDENCIA_NOMBRE_INVALIDO", "El nombre del archivo de evidencia no es valido", ErrorType.Validation); // §11.7 — lanzado desde GetEvidenciaHandler, Infrastructure/Queries
+
+    public static Error EvidenciaNoEncontrada() =>
+        new("EVIDENCIA_NO_ENCONTRADA", "No se encontro la evidencia solicitada", ErrorType.NotFound); // §11.7 — lanzado desde GetEvidenciaHandler, Infrastructure/Queries
+
+    // §11.7: travels inside AccesoDenegadoException, which the middleware answers with 403.
+    public static Error EvidenciaAccesoDenegado() =>
+        new("EVIDENCIA_ACCESO_DENEGADO", "La evidencia no pertenece a una entrega del paciente", ErrorType.Failure);
 
     public static Error EvidenciaExtensionNoPermitida() =>
         new("EVIDENCIA_EXTENSION_NO_PERMITIDA", "La extension del archivo de evidencia no esta permitida", ErrorType.Validation); // D-09 (§19.2) — INC-1, Opcion A: lanzado desde Application

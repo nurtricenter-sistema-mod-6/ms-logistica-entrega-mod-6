@@ -9,6 +9,8 @@ public sealed class ParadaEntregaConfig : IEntityTypeConfiguration<ParadaEntrega
 {
     public void Configure(EntityTypeBuilder<ParadaEntrega> builder)
     {
+        Auditoria.Configurar(builder); // S23 (§14.2.5)
+
         // CHECK de I5 (D-08, §14.3 DESIGN.md): la exclusion mutua entre constancia e incidencia
         // no esta respaldada solo por el codigo del agregado, sino tambien por el esquema.
         builder.ToTable("paradas_entrega", t => t.HasCheckConstraint(

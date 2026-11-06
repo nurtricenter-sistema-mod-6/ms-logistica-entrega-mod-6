@@ -11,16 +11,21 @@ namespace Logistica.IntegrationTests.Setup;
 /// </summary>
 public static class TokenDePrueba
 {
-    public static string Generar(string rol)
+    // pacienteId: the "paciente_id" claim the gateway issues to a patient (DESIGN.md §11.7).
+    public static string Generar(string rol, Guid? pacienteId = null)
     {
         var credenciales = new SigningCredentials(
             new SymmetricSecurityKey(Encoding.UTF8.GetBytes("nurtricenter-secreto-compartido-2026")),
             SecurityAlgorithms.HmacSha256);
 
+        var claims = new List<Claim> { new(JwtRegisteredClaimNames.Sub, "tests"), new("rol", rol) };
+        if (pacienteId is { } id)
+            claims.Add(new Claim("paciente_id", id.ToString()));
+
         var token = new JwtSecurityToken(
             issuer: "nurtricenter-gateway",
             audience: "nurtricenter-api",
-            claims: new[] { new Claim(JwtRegisteredClaimNames.Sub, "tests"), new Claim("rol", rol) },
+            claims: claims,
             expires: DateTime.UtcNow.AddMinutes(30),
             signingCredentials: credenciales);
 

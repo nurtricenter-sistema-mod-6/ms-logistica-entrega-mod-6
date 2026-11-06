@@ -12,4 +12,6 @@ public sealed record ParadaDetalleDto(
     DireccionGeoDto DireccionEntrega,
     EstadoEntrega Estado,
     ConstanciaEntregaDto? Constancia,
-    IncidenciaEntregaDto? Incidencia);
+    IncidenciaEntregaDto? Incidencia,
+    DateTimeOffset FechaCreacion, // S23: Bolivia time (UTC-4)
+    DateTimeOffset FechaModificacion);

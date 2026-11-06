@@ -22,7 +22,9 @@ internal static class QueryDtoMapper
             repartidor.Vehiculo.Tipo,
             repartidor.Vehiculo.Placa,
             repartidor.Vehiculo.CapacidadPaquetes,
-            repartidor.Disponible);
+            repartidor.Disponible,
+            HoraBolivia.De(repartidor.FechaCreacion),
+            HoraBolivia.De(repartidor.FechaModificacion));
 
     public static PaqueteRecibidoDto ToDto(PaqueteRecibido paquete) =>
         new(
@@ -33,7 +35,9 @@ internal static class QueryDtoMapper
             paquete.ContratoCateringId,
             ToEtiquetaDto(paquete.Etiqueta),
             paquete.FechaEntrega,
-            paquete.Estado);
+            paquete.Estado,
+            HoraBolivia.De(paquete.FechaCreacion),
+            HoraBolivia.De(paquete.FechaModificacion));
 
     public static RutaDetalleDto ToDetalleDto(RutaEntrega ruta) =>
         new(
@@ -44,7 +48,9 @@ internal static class QueryDtoMapper
             EstaOptimizada(ruta), // derivada: el shadow field _optimizada no es legible fuera del DbContext que lo mapeo
             ruta.DistanciaTotalKm,
             ruta.TiempoEstimadoMin,
-            ruta.Paradas.OrderBy(p => p.Orden).Select(ToParadaDetalleDto).ToList());
+            ruta.Paradas.OrderBy(p => p.Orden).Select(ToParadaDetalleDto).ToList(),
+            HoraBolivia.De(ruta.FechaCreacion),
+            HoraBolivia.De(ruta.FechaModificacion));
 
     public static ParadaDetalleDto ToParadaDetalleDto(ParadaEntrega parada) =>
         new(
@@ -56,7 +62,9 @@ internal static class QueryDtoMapper
             ToDireccionDto(parada.DireccionEntrega),
             parada.Estado,
             ToConstanciaDto(parada.Constancia),
-            ToIncidenciaDto(parada.Incidencia));
+            ToIncidenciaDto(parada.Incidencia),
+            HoraBolivia.De(parada.FechaCreacion),
+            HoraBolivia.De(parada.FechaModificacion));
 
     public static EstadoEntregaDto ToEstadoEntregaDto(RutaEntrega ruta, ParadaEntrega parada) =>
         new(

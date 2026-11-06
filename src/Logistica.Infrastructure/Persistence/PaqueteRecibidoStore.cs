@@ -40,6 +40,22 @@ public sealed class PaqueteRecibidoStore(LogisticaDbContext context) : IPaqueteR
     public Task MarcarPorAsignarAsync(IReadOnlyCollection<Guid> paqueteIds, CancellationToken ct = default) =>
         CambiarEstadoAsync(paqueteIds, EstadoAsignacion.POR_ASIGNAR, ct);
 
+    public async Task<IReadOnlyCollection<PaqueteRecibido>> ObtenerPorContratoAsync(Guid contratoCateringId, CancellationToken ct = default) =>
+        await context.PaquetesRecibidos
+            .AsNoTracking()
+            .Where(p => p.ContratoCateringId == contratoCateringId)
+            .ToListAsync(ct);
+
+    public async Task<IReadOnlyCollection<PaqueteRecibido>> ObtenerPorPacienteYFechasAsync(
+        Guid pacienteId, IReadOnlyCollection<DateOnly> fechas, CancellationToken ct = default) =>
+        await context.PaquetesRecibidos
+            .AsNoTracking()
+            .Where(p => p.PacienteId == pacienteId && fechas.Contains(p.FechaEntrega))
+            .ToListAsync(ct);
+
+    public Task MarcarDescartadosAsync(IReadOnlyCollection<Guid> paqueteIds, CancellationToken ct = default) =>
+        CambiarEstadoAsync(paqueteIds, EstadoAsignacion.DESCARTADO, ct);
+
     public async Task<IReadOnlyCollection<PaqueteRecibido>> ConsultarAsync(DateOnly fecha, EstadoAsignacion? estado, CancellationToken ct = default) =>
         await context.PaquetesRecibidos
             .AsNoTracking()

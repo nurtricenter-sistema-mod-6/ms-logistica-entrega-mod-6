@@ -10,4 +10,6 @@ public sealed record PaqueteRecibidoDto(
     Guid ContratoCateringId,
     EtiquetaDto Etiqueta,
     DateOnly FechaEntrega,
-    EstadoAsignacion Estado);
+    EstadoAsignacion Estado,
+    DateTimeOffset FechaCreacion, // S23: Bolivia time (UTC-4)
+    DateTimeOffset FechaModificacion);

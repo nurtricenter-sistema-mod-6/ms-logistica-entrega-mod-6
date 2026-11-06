@@ -6,8 +6,7 @@
 ### cercanas la optimización no se aprecia ni en el orden ni en el mapa.
 ###
 ### Requisitos antes de correr esto de arriba a abajo, EN UNA SOLA PASADA, contra base
-### limpia (GUIA.md, ficha de la Fase 6 — "en trozos no vale: el orden es parte de lo que
-### demuestra"):
+### limpia (en trozos no vale: el orden es parte de lo que demuestra):
 ###   1. docker compose up -d                      (postgres, logistica_db)
 ###   2. dotnet run --project src/Logistica.WebApi (API en :5060, migra en Development)
 ###   3. Extensión "REST Client" (humao.rest-client) de VS Code, para las variables
@@ -542,7 +541,7 @@ Content-Type: application/json
 ### con Orden=1 es paqueteId3 (se envió tercero), Orden=2 es paqueteId1 (se envió
 ### primero), Orden=3 es paqueteId4 (se envió cuarto) y Orden=4 es paqueteId2 (se envió
 ### segundo). Si el orden coincidiera con el de envío, el algoritmo no estaría
-### eligiendo por distancia (§21 GUIA.md — comprobación que no se puede saltar).
+### eligiendo por distancia (comprobación que no se puede saltar).
 ###
 ### Abrir además, en el navegador, GET {{baseUrl}}/api/rutas/{{rutaId1}}/mapa — carga
 ### Leaflet desde un CDN (necesita Internet, desviación D-14) y dibuja el recorrido

@@ -21,4 +21,9 @@ public sealed class RutaEntregaRepositoryFake : IRutaEntregaRepository
         _rutas[entity.Id] = entity;
         return Task.CompletedTask;
     }
+
+    // I15 (§9.2.2): same filter as the real repository.
+    public Task<IReadOnlyCollection<RutaEntrega>> ObtenerPendientesAsync(CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyCollection<RutaEntrega>>(
+            _rutas.Values.Where(r => r.Estado == EstadoRuta.PENDIENTE).ToList());
 }

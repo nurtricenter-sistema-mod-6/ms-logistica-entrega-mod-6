@@ -37,9 +37,21 @@ namespace Logistica.Infrastructure.Migrations
                         .HasColumnType("text")
                         .HasColumnName("estado");
 
+                    b.Property<DateTimeOffset>("FechaCreacion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fecha_creacion")
+                        .HasDefaultValueSql("now()");
+
                     b.Property<DateOnly>("FechaEntrega")
                         .HasColumnType("date")
                         .HasColumnName("fecha_entrega");
+
+                    b.Property<DateTimeOffset>("FechaModificacion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fecha_modificacion")
+                        .HasDefaultValueSql("now()");
 
                     b.Property<Guid>("PacienteId")
                         .HasColumnType("uuid")
@@ -67,6 +79,18 @@ namespace Logistica.Infrastructure.Migrations
                     b.Property<bool>("Disponible")
                         .HasColumnType("boolean")
                         .HasColumnName("disponible");
+
+                    b.Property<DateTimeOffset>("FechaCreacion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fecha_creacion")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<DateTimeOffset>("FechaModificacion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fecha_modificacion")
+                        .HasDefaultValueSql("now()");
 
                     b.Property<string>("Nombre")
                         .IsRequired()
@@ -97,6 +121,18 @@ namespace Logistica.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("estado");
+
+                    b.Property<DateTimeOffset>("FechaCreacion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fecha_creacion")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<DateTimeOffset>("FechaModificacion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fecha_modificacion")
+                        .HasDefaultValueSql("now()");
 
                     b.Property<int>("Orden")
                         .HasColumnType("integer")
@@ -147,6 +183,18 @@ namespace Logistica.Infrastructure.Migrations
                     b.Property<DateOnly>("Fecha")
                         .HasColumnType("date")
                         .HasColumnName("fecha");
+
+                    b.Property<DateTimeOffset>("FechaCreacion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fecha_creacion")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<DateTimeOffset>("FechaModificacion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fecha_modificacion")
+                        .HasDefaultValueSql("now()");
 
                     b.Property<Guid>("RepartidorId")
                         .HasColumnType("uuid")
