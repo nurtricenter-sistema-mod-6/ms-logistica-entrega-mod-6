@@ -329,7 +329,6 @@ traducir un `DomainException` (§11 y §13 `docs/DESIGN.md`).
 | Registrar repartidor | soporte de HU-37 | `POST` | `/api/repartidores` |
 | Listar repartidores (filtro `disponibles`) | soporte de HU-37, HU-39 | `GET` | `/api/repartidores` |
 | Consultar paquetes por asignar | soporte de HU-37 | `GET` | `/api/paquetes` |
-| Recibir el lote de BC5 (idempotente, I12) | HU-37 | `POST` | `/api/integracion/paquetes-listos` |
 | Asignar un lote a un repartidor (crear ruta) | HU-37 | `POST` | `/api/rutas` |
 | Optimizar el recorrido de la ruta | HU-38 | `POST` | `/api/rutas/{id}/optimizar` |
 | Iniciar la ruta | HU-39 | `POST` | `/api/rutas/{id}/iniciar` |
@@ -343,6 +342,23 @@ traducir un `DomainException` (§11 y §13 `docs/DESIGN.md`).
 | Consultar el estado en vivo de las entregas del día | HU-42 | `GET` | `/api/entregas?fecha=` |
 | Consultar el historial de constancias | HU-44 | `GET` | `/api/constancias?desde=&hasta=&pacienteId=` |
 | Servir la evidencia subida (guardada en PostgreSQL, S25) | soporte de RN-16 | `GET` | `/evidencias/{evidenciaId}` |
+
+El lote de BC5 (`paquetes.listos`, HU-37, idempotente por I12) no llega por HTTP sino por RabbitMQ (§7).
+
+### Roles por endpoint (REGLAS-MINIMAS S3, S20)
+
+El rol viaja en el claim `rol` del JWT que emite el API Gateway, y el servicio vuelve a validar el token.
+El gateway aplica la misma matriz (`ms-api-gateway/MsApiGateway/matriz-roles.json`) antes de reenviar.
+
+| Método y ruta | Roles |
+|---|---|
+| `GET /api/rutas`, `GET /api/rutas/{id}`, `GET /api/rutas/{id}/mapa` | admin, repartidor |
+| `POST /api/rutas/{id}/iniciar` | admin, repartidor |
+| `POST /api/rutas/{rutaId}/paradas/{paradaId}/confirmar`, `.../incidencia` | admin, repartidor |
+| `POST /api/rutas`, `POST /api/rutas/{id}/optimizar`, `.../completar`, `.../cancelar` | admin |
+| `/api/repartidores`, `/api/paquetes`, `/api/entregas`, `/api/constancias` | admin |
+| `GET /evidencias/{evidenciaId}` | admin, repartidor, paciente (solo las de sus entregas, por `paciente_id`) |
+| `GET /health` | público (lo consulta Consul) |
 
 `confirmar` e `incidencia` son los **únicos dos** endpoints `multipart/form-data` del
 microservicio; todos los demás son JSON. El detalle de cuerpos y códigos de error de cada uno

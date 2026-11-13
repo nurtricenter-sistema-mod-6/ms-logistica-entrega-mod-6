@@ -36,6 +36,8 @@ services:
       RabbitMq__UserName: ${RABBITMQ_USER:-guest}
       RabbitMq__Password: ${RABBITMQ_PASSWORD:-guest}
       Jwt__Secret: ${JWT_SECRET:-nurtricenter-secreto-compartido-2026}
+      Jwt__Issuer: ${JWT_ISSUER:-nurtricenter-gateway}
+      Jwt__Audience: ${JWT_AUDIENCE:-nurtricenter-api}
       ServiceDiscovery__ServiceDiscoveryAddress: http://consul:8500
       ServiceDiscovery__Host: ""
       ServiceDiscovery__Port: "8080"
