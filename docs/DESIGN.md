@@ -487,7 +487,7 @@ También parece uno: tiene identidad (`ParadaId`), estado propio, transiciones p
 
 ### 5.3 IDs tipados
 
-Seis identificadores tipados, todos con la misma forma: `sealed record` con una propiedad `Guid Value`, constructor privado, `New()` y `From(Guid)` con validación centralizada en `TypedIdValidator.Validar`, que rechaza `Guid.Empty` con `ID_VACIO`.
+Seis identificadores tipados, todos con la misma forma: `sealed record` con una propiedad `Guid Value`, constructor privado, `New()` y `From(Guid)` con validación centralizada en `TypedIdValidator.Validar`, que rechaza `Guid.Empty` con `ID_INVALIDO` y el nombre del campo (S27).
 
 | ID tipado | Envuelve | Dónde aparece | Origen del valor |
 |---|---|---|---|
@@ -521,7 +521,7 @@ var repartidorId = RepartidorId.From(request.RepartidorId);
 
 | VO | Campos | Qué valida | Error | Mapeo |
 |---|---|---|---|---|
-| `RutaId`, `ParadaId`, `RepartidorId`, `PaqueteId`, `PacienteId`, `ContratoId` | `Guid Value` | `From(guid)` rechaza `Guid.Empty`; `New()` genera uno válido | `ID_VACIO` | `ValueConverter` a una columna `uuid` |
+| `RutaId`, `ParadaId`, `RepartidorId`, `PaqueteId`, `PacienteId`, `ContratoId` | `Guid Value` | `From(guid)` rechaza `Guid.Empty`; `New()` genera uno válido | `ID_INVALIDO` | `ValueConverter` a una columna `uuid` |
 | `Coordenadas` | `Latitud`, `Longitud` (`decimal`) | Latitud en `[-90, 90]`; longitud en `[-180, 180]` | `COORDENADAS_LATITUD_INVALIDA`, `COORDENADAS_LONGITUD_INVALIDA` | `OwnsOne` anidado dentro de `DireccionGeo` y de `ConstanciaEntrega` |
 | `DireccionGeo` | `Calle`, `Zona`, `Ciudad`, `Referencia?`, `Coordenadas` | Calle, zona y ciudad no vacías; coordenadas no nulas (RN-15) | `DIRECCION_CALLE_REQUERIDA`, `DIRECCION_ZONA_REQUERIDA`, `DIRECCION_CIUDAD_REQUERIDA`, `DIRECCION_COORDENADAS_REQUERIDAS` | `OwnsOne`, 4 columnas + `OwnsOne(Coordenadas)` |
 | `Vehiculo` | `Tipo`, `Placa`, `CapacidadPaquetes` | Tipo y placa no vacíos; capacidad `> 0` | `VEHICULO_TIPO_REQUERIDO`, `VEHICULO_PLACA_REQUERIDA`, `VEHICULO_CAPACIDAD_INVALIDA` | `OwnsOne`, 3 columnas |
@@ -834,7 +834,7 @@ Reaccionan a eventos de dominio vía `INotificationHandler<T>`, **no desde los h
 
 `CompletarRutaCommandHandler` y `CancelarRutaCommandHandler` **solo transicionan el estado de la ruta**. La liberación del repartidor y la reposición de los paquetes son **consecuencias del hecho, no del comando**: si mañana una ruta se cancelara desde otro camino —un job de expiración nocturno, por ejemplo—, las consecuencias seguirían ocurriendo sin duplicar una línea de código.
 
-Las dos políticas de liberación lanzan `REPARTIDOR_NO_ENCONTRADO` si el repartidor de la ruta ya no existe. Es `ErrorType.NotFound` y por tanto 404, aunque el cliente no haya pedido ese repartidor: es una referencia interna que el sistema debería garantizar, y el diseño prefiere **fallar ruidosamente** antes que dejar a un repartidor inexistente marcado como ocupado para siempre.
+Las dos políticas de liberación lanzan `REPARTIDOR_NO_ENCONTRADO` si el repartidor de la ruta ya no existe. Es `ErrorType.NotFound` y por tanto 400 (S27), aunque el cliente no haya pedido ese repartidor: es una referencia interna que el sistema debería garantizar, y el diseño prefiere **fallar ruidosamente** antes que dejar a un repartidor inexistente marcado como ocupado para siempre.
 
 **Advertencia del orden de `CommitAsync` (§12.6 del maestro).** Las tres políticas se ejecutan **antes** de `SaveChangesAsync`. Las dos de liberación mutan una entidad `Repartidor` que el mismo `DbContext` ya está trackeando, de modo que su cambio entra en el mismo `SaveChanges` y la transacción es atómica: no existe un instante en el que la ruta esté completada y el repartidor siga ocupado.
 
@@ -1074,7 +1074,7 @@ Una **carpeta por caso de uso** en `Application`, con el Command y su Handler ju
 | `CompletarRutaCommand` | `CompletarRutaCommandHandler` | `RutaEntrega` | cierre de HU-39 | Ninguna: I6 e I7 en el agregado; **I11 por política** | `RutaCompletada` |
 | `CancelarRutaCommand` | `CancelarRutaCommandHandler` | `RutaEntrega` | soporte | Ninguna: I13 en el agregado; **I9 e I11 por políticas** | `RutaCancelada` |
 
-Cada handler resuelve su agregado por repositorio y lanza `RUTA_NO_ENCONTRADA` o `REPARTIDOR_NO_ENCONTRADO` —ambos `NotFound` → 404— si no existe, invoca **un único método del agregado** y confirma con `IUnitOfWork.CommitAsync`. Los comandos son `internal sealed record`: no forman parte de la API pública del ensamblado, se envían por MediatR desde el controller del mismo proceso.
+Cada handler resuelve su agregado por repositorio y lanza `RUTA_NO_ENCONTRADA` o `REPARTIDOR_NO_ENCONTRADO` —ambos `NotFound` → 400 (S27)— si no existe, invoca **un único método del agregado** y confirma con `IUnitOfWork.CommitAsync`. Los comandos son `internal sealed record`: no forman parte de la API pública del ensamblado, se envían por MediatR desde el controller del mismo proceso.
 
 **Entradas de los comandos que merecen comentario:**
 
@@ -1119,13 +1119,15 @@ Todas usan `AsNoTracking()` y devuelven **DTOs, nunca entidades de dominio** (§
 
 Convenciones de §12.10 del maestro: controllers **finos** —arman el command o la query, lo envían por MediatR y devuelven el resultado—, rutas en plural y minúsculas, y el happy path responde siempre **`200 OK`, incluidos los POST de creación**. Los códigos distintos de 200 los produce **exclusivamente** el middleware al traducir un `DomainException` (§13). No hay CORS configurado.
 
+**Estándar común de respuestas (S27, REGLAS-MINIMAS A5, D2, D2.1).** Toda escritura responde **200 con el recurso tal como lo devuelve su lectura**: registrar un repartidor devuelve `RepartidorDto`, y crear una ruta y cada comando sobre ella o sobre sus paradas devuelven `RutaDetalleDto`, nunca un id suelto ni un cuerpo vacío. Toda respuesta es JSON en camelCase, salvo dos excepciones documentadas: el archivo de una evidencia (§11.7) y el mapa HTML (§11.3). Un id con buen formato que no existe responde **400** con el código de su entidad (`RUTA_NO_ENCONTRADA`, `REPARTIDOR_NO_ENCONTRADO`, `EVIDENCIA_NO_ENCONTRADA`); el **404** queda solo para un path que no existe (`RECURSO_NO_ENCONTRADO`). Las rutas no llevan restricciones `:guid` (T31): un id mal formado en la ruta o en la query es **400** `ID_INVALIDO`.
+
 Siete controllers, todos en `Logistica.WebApi/Controllers/`.
 
 ### 11.1 Repartidores — `RepartidoresController`
 
 | Método | Ruta | Cuerpo | Respuesta 200 | Errores posibles |
 |---|---|---|---|---|
-| `POST` | `/api/repartidores` | `{ nombre, telefono, tipoVehiculo, placa, capacidadPaquetes }` | `guid` del repartidor creado | **400** `REPARTIDOR_NOMBRE_REQUERIDO`, `REPARTIDOR_TELEFONO_REQUERIDO`, `VEHICULO_TIPO_REQUERIDO`, `VEHICULO_PLACA_REQUERIDA`, `VEHICULO_CAPACIDAD_INVALIDA` |
+| `POST` | `/api/repartidores` | `{ nombre, telefono, tipoVehiculo, placa, capacidadPaquetes }` | `RepartidorDto` del repartidor creado | **400** `REPARTIDOR_NOMBRE_REQUERIDO`, `REPARTIDOR_TELEFONO_REQUERIDO`, `VEHICULO_TIPO_REQUERIDO`, `VEHICULO_PLACA_REQUERIDA`, `VEHICULO_CAPACIDAD_INVALIDA` |
 | `GET` | `/api/repartidores?disponibles=true` | — | `RepartidorDto[]` | — (lista vacía si no hay ninguno) |
 
 El repartidor **nace disponible**. El parámetro `disponibles` es opcional: omitido devuelve todos, `true` filtra a los que no tienen ruta activa.
@@ -1142,14 +1144,14 @@ El repartidor **nace disponible**. El parámetro `disponibles` es opcional: omit
 
 | Método | Ruta | Cuerpo | Respuesta 200 | Errores posibles |
 |---|---|---|---|---|
-| `POST` | `/api/rutas` | `{ fecha, repartidorId, paqueteIds[] }` | `guid` de la ruta | **400** `I1_RUTA_SIN_PARADAS`, `I10_PAQUETES_FECHA_DISTINTA` · **404** `REPARTIDOR_NO_ENCONTRADO` · **409** `I2_REPARTIDOR_NO_DISPONIBLE`, `I9_PAQUETE_YA_ASIGNADO`, `I11_REPARTIDOR_CON_RUTA_ACTIVA` |
-| `POST` | `/api/rutas/{id}/optimizar` | `{ calle, zona, ciudad, referencia?, latitud, longitud }` | vacío | **400** `COORDENADAS_LATITUD_INVALIDA`, `COORDENADAS_LONGITUD_INVALIDA`, `DIRECCION_*_REQUERIDA`, `I8_ORDEN_PARADAS_INVALIDO` · **404** `RUTA_NO_ENCONTRADA` · **409** `I3_RUTA_NO_PENDIENTE` |
-| `POST` | `/api/rutas/{id}/iniciar` | — | vacío | **404** `RUTA_NO_ENCONTRADA` · **409** `I3_RUTA_NO_PENDIENTE`, `I3_RUTA_NO_OPTIMIZADA` |
-| `POST` | `/api/rutas/{id}/completar` | — | vacío | **404** `RUTA_NO_ENCONTRADA`, `REPARTIDOR_NO_ENCONTRADO` (desde la política) · **409** `I6_PARADAS_PENDIENTES` |
-| `POST` | `/api/rutas/{id}/cancelar` | `{ motivo }` | vacío | **400** `I13_MOTIVO_REQUERIDO` · **404** `RUTA_NO_ENCONTRADA`, `REPARTIDOR_NO_ENCONTRADO` · **409** `I13_RUTA_NO_CANCELABLE` |
-| `GET` | `/api/rutas/{id}` | — | `RutaDetalleDto` | **404** `RUTA_NO_ENCONTRADA` |
-| `GET` | `/api/rutas?repartidorId={guid}&fecha=2026-08-25` | — | `RutaDetalleDto` con paradas ordenadas por `Orden` | **404** `RUTA_NO_ENCONTRADA` si ese repartidor no tiene ruta ese día |
-| `GET` | `/api/rutas/{id}/mapa` | — | `text/html` con el recorrido dibujado | **404** `RUTA_NO_ENCONTRADA` |
+| `POST` | `/api/rutas` | `{ fecha, repartidorId, paqueteIds[] }` | `RutaDetalleDto` de la ruta creada | **400** `I1_RUTA_SIN_PARADAS`, `I10_PAQUETES_FECHA_DISTINTA`, `REPARTIDOR_NO_ENCONTRADO` · **409** `I2_REPARTIDOR_NO_DISPONIBLE`, `I9_PAQUETE_YA_ASIGNADO`, `I11_REPARTIDOR_CON_RUTA_ACTIVA` |
+| `POST` | `/api/rutas/{id}/optimizar` | `{ calle, zona, ciudad, referencia?, latitud, longitud }` | `RutaDetalleDto` | **400** `COORDENADAS_LATITUD_INVALIDA`, `COORDENADAS_LONGITUD_INVALIDA`, `DIRECCION_*_REQUERIDA`, `I8_ORDEN_PARADAS_INVALIDO`, `RUTA_NO_ENCONTRADA` · **409** `I3_RUTA_NO_PENDIENTE` |
+| `POST` | `/api/rutas/{id}/iniciar` | — | `RutaDetalleDto` | **400** `RUTA_NO_ENCONTRADA` · **409** `I3_RUTA_NO_PENDIENTE`, `I3_RUTA_NO_OPTIMIZADA` |
+| `POST` | `/api/rutas/{id}/completar` | — | `RutaDetalleDto` | **400** `RUTA_NO_ENCONTRADA`, `REPARTIDOR_NO_ENCONTRADO` (desde la política) · **409** `I6_PARADAS_PENDIENTES` |
+| `POST` | `/api/rutas/{id}/cancelar` | `{ motivo }` | `RutaDetalleDto` | **400** `I13_MOTIVO_REQUERIDO`, `RUTA_NO_ENCONTRADA`, `REPARTIDOR_NO_ENCONTRADO` · **409** `I13_RUTA_NO_CANCELABLE` |
+| `GET` | `/api/rutas/{id}` | — | `RutaDetalleDto` | **400** `RUTA_NO_ENCONTRADA` |
+| `GET` | `/api/rutas?repartidorId={guid}&fecha=2026-08-25` | — | `RutaDetalleDto` con paradas ordenadas por `Orden` | **400** `RUTA_NO_ENCONTRADA` si ese repartidor no tiene ruta ese día |
+| `GET` | `/api/rutas/{id}/mapa` | — | `text/html` con el recorrido dibujado | **400** `RUTA_NO_ENCONTRADA` |
 
 **El origen del recorrido va en el cuerpo de `optimizar`, no en la ruta ni en configuración** (§5.7). El cuerpo es una dirección completa porque el dominio exige una `DireccionGeo` válida, no un par de coordenadas sueltas: la misma validación que protege a las paradas protege al origen.
 
@@ -1157,12 +1159,12 @@ El repartidor **nace disponible**. El parámetro `disponibles` es opcional: omit
 
 ### 11.4 Paradas — `ParadasController`
 
-Ruta base `api/rutas/{rutaId:guid}/paradas/{paradaId:guid}`. Son los **dos únicos endpoints `multipart/form-data`** del microservicio; todos los demás son JSON.
+Ruta base `api/rutas/{rutaId}/paradas/{paradaId}`, sin restricciones `:guid` (T31): un id mal formado es **400** `ID_INVALIDO`. Son los **dos únicos endpoints `multipart/form-data`** del microservicio; todos los demás son JSON.
 
 | Método | Ruta | Cuerpo (`multipart/form-data`) | Respuesta 200 | Errores posibles |
 |---|---|---|---|---|
-| `POST` | `…/confirmar` | `tipo` (`FOTO` \| `FIRMA`), `archivo` (file, **obligatorio**), `receptorNombre`, `latitud?`, `longitud?` | vacío | **400** `EVIDENCIA_ARCHIVO_REQUERIDO`, `CONSTANCIA_RECEPTOR_REQUERIDO`, `COORDENADAS_*_INVALIDA`, `PARADA_NO_ENCONTRADA`, `I5_CONSTANCIA_REQUERIDA` · **404** `RUTA_NO_ENCONTRADA` · **409** `I4_TRANSICION_INVALIDA` |
-| `POST` | `…/incidencia` | `motivo` (`MotivoIncidencia`), `descripcion`, `archivo?` (file, **opcional**) | vacío | **400** `INCIDENCIA_DESCRIPCION_REQUERIDA`, `PARADA_NO_ENCONTRADA`, `I5_INCIDENCIA_REQUERIDA` · **404** `RUTA_NO_ENCONTRADA` · **409** `I4_TRANSICION_INVALIDA` |
+| `POST` | `…/confirmar` | `tipo` (`FOTO` \| `FIRMA`), `archivo` (file, **obligatorio**), `receptorNombre`, `latitud?`, `longitud?` | `RutaDetalleDto` | **400** `EVIDENCIA_ARCHIVO_REQUERIDO`, `CONSTANCIA_RECEPTOR_REQUERIDO`, `COORDENADAS_*_INVALIDA`, `PARADA_NO_ENCONTRADA`, `I5_CONSTANCIA_REQUERIDA`, `RUTA_NO_ENCONTRADA` · **409** `I4_TRANSICION_INVALIDA` |
+| `POST` | `…/incidencia` | `motivo` (`MotivoIncidencia`), `descripcion`, `archivo?` (file, **opcional**) | `RutaDetalleDto` | **400** `INCIDENCIA_DESCRIPCION_REQUERIDA`, `PARADA_NO_ENCONTRADA`, `I5_INCIDENCIA_REQUERIDA`, `RUTA_NO_ENCONTRADA` · **409** `I4_TRANSICION_INVALIDA` |
 
 **La diferencia entre ambos es la obligatoriedad del archivo, y es una decisión de negocio, no una omisión.** Confirmar **exige** evidencia: una constancia sin prueba no resolvería el reclamo que RN-16 existe para resolver. Reportar la acepta **opcional**: si el paciente estaba ausente puede no haber literalmente nada que fotografiar, y bloquear el reporte por eso empujaría al repartidor a inventar una evidencia o, peor, a no reportar (§18).
 
@@ -1193,13 +1195,13 @@ Es HU-44 y la respuesta operativa a un reclamo. `desde` y `hasta` son obligatori
 
 | Método | Ruta | Roles | Respuesta 200 | Errores posibles |
 |---|---|---|---|---|
-| `GET` | `/evidencias/{evidenciaId}` | `admin`, `repartidor`, `paciente` (solo las de sus propias paradas) | El contenido de la evidencia, con su `Content-Type`, `ETag` = SHA-256 y `Cache-Control: private` · **304** si `If-None-Match` coincide | **401** sin token · **403** `EVIDENCIA_ACCESO_DENEGADO` · **400** `EVIDENCIA_NOMBRE_INVALIDO` · **404** `EVIDENCIA_NO_ENCONTRADA` |
+| `GET` | `/evidencias/{evidenciaId}` | `admin`, `repartidor`, `paciente` (solo las de sus propias paradas) | El contenido de la evidencia, con su `Content-Type`, `ETag` = SHA-256 y `Cache-Control: private` · **304** si `If-None-Match` coincide | **401** sin token · **403** `ACCESO_DENEGADO` · **400** `EVIDENCIA_NOMBRE_INVALIDO`, `EVIDENCIA_NO_ENCONTRADA` |
 
 Las fotos y firmas son datos personales del paciente y son la constancia ante un reclamo (RN-16), así que **ya no se sirven como archivos estáticos públicos**: el pipeline de `UseStaticFiles` no aplica autorización. Se sirven por un endpoint autorizado con **la URL** que devuelve `IEvidenciaStorage`, que es la que viaja en `constancia.urlEvidencia` y en `incidencia.urlFoto` de los eventos de integración. Desde S25 esa URL es `/evidencias/{evidenciaId}`; el campo sigue siendo un string, así que ningún consumidor cambia.
 
 - **Identificador.** `evidenciaId` es el `Guid` de la fila de `evidencias` (§14.2.6) y se convierte con `TryParse`. Cualquier otro texto —incluido el nombre de archivo de la fase en disco, `{paradaId}-{timestamp}{ext}`— es **400** `EVIDENCIA_NOMBRE_INVALIDO`. El código se conserva por compatibilidad; el mensaje habla de identificador.
-- **Pertenencia del paciente.** El rol `paciente` solo ve la evidencia si la parada a la que pertenece (`evidencias.parada_id`) es suya: su claim `paciente_id` debe ser igual al `PacienteId` de la parada. Si el token de paciente no trae `paciente_id`, o la parada es de otro paciente, responde **403** `EVIDENCIA_ACCESO_DENEGADO`. El claim lo emite el gateway (plan de adecuación, P6).
-- **Inexistente.** Si no existe la evidencia o su parada, **404** `EVIDENCIA_NO_ENCONTRADA`. Para el rol `paciente` se comprueba primero la pertenencia, así que no se puede sondear qué evidencias existen.
+- **Pertenencia del paciente.** El rol `paciente` solo ve la evidencia si la parada a la que pertenece (`evidencias.parada_id`) es suya: su claim `paciente_id` debe ser igual al `PacienteId` de la parada. Si el token de paciente no trae `paciente_id`, o la parada es de otro paciente, responde **403** `ACCESO_DENEGADO`, el mismo código y mensaje que un rol sin permiso (S26, T31): un 403 no dice qué regla lo denegó. El claim lo emite el gateway (plan de adecuación, P6).
+- **Inexistente.** Si no existe la evidencia o su parada, **400** `EVIDENCIA_NO_ENCONTRADA` (S27: el 404 es solo para un path inexistente). Para el rol `paciente` se comprueba primero la pertenencia, así que no se puede sondear qué evidencias existen.
 - **Caché.** La fila es inmutable, así que su SHA-256 es un `ETag` fuerte: el navegador revalida con `If-None-Match` y recibe **304** sin volver a descargar la imagen. `Cache-Control: private` impide que un proxy compartido guarde un dato personal.
 - **Dos lecturas.** El handler lee primero los metadatos y el `paciente_id` de la parada, sin el contenido; solo si el acceso está permitido carga los bytes. Una petición denegada nunca saca la imagen de la base.
 
@@ -1230,17 +1232,20 @@ La traducción de `Error.Type` a HTTP es la de §12.1 del maestro:
 | `ErrorType` | HTTP |
 |---|---|
 | `Validation`, `Failure` | 400 |
-| `NotFound` | 404 |
+| `NotFound` | **400** (S27: el 404 es solo para un path inexistente) |
 | `Conflict` | 409 |
-| `Problem` | 422 (no se usa en BC6) |
+| `Problem` | 409 (no se usa en BC6; nunca 422) |
 
 **Regla común S19 (plan de adecuación, Módulo 5): ninguna entrada del cliente produce un 500, y todo error lleva `{codigo, mensaje}`.** Reemplaza al párrafo «no hay catch-all» que sigue más abajo, que queda solo como historia. `ExceptionHandlingMiddleware` traduce, en este orden:
 
 | Excepción | HTTP | `codigo` |
 |---|---|---|
 | `DomainException` | según su `ErrorType` (tabla de arriba) | el del catálogo |
-| `AccesoDenegadoException` | 403 | el del catálogo (`EVIDENCIA_ACCESO_DENEGADO`) |
-| `ArgumentException` (INC-S2) | 400 | `ARGUMENTO_INVALIDO` |
+| `AccesoDenegadoException` | 403 | `ACCESO_DENEGADO` (S26, T31), el mismo de un rol sin permiso |
+| Cuerpo demasiado grande (`BadHttpRequestException` 413, `InvalidDataException` del formulario multipart) | 413 | `SOLICITUD_DEMASIADO_GRANDE` |
+| Otra `BadHttpRequestException` (cuerpo ilegible) | 400 | `SOLICITUD_INVALIDA` |
+| `ArgumentException` (INC-S2) | 400 | `VALOR_INVALIDO`, sin el texto de la excepción |
+| `DbUpdateConcurrencyException` | 409 | `CONFLICTO_DE_CONCURRENCIA` |
 | `DbUpdateException` por unicidad o FK | 409 | `CONFLICTO_DE_DATOS`; o `I11_REPARTIDOR_CON_RUTA_ACTIVA` si es el índice `UX_rutas_repartidor_activa` |
 | `DbUpdateException` por texto o número fuera de rango | 400 | `DATO_FUERA_DE_RANGO` |
 | Base de datos inalcanzable (`NpgsqlException` transitoria, `TimeoutException`) | **503** | `SERVICIO_NO_DISPONIBLE` |
@@ -1248,9 +1253,12 @@ La traducción de `Error.Type` a HTTP es la de §12.1 del maestro:
 
 El 500 residual queda solo para un bug real del servidor, y los tests comprueban que ninguna entrada realista lo alcanza. También responden con `{codigo, mensaje}`:
 
-- un cuerpo o una ruta que no enlaza: 400 `SOLICITUD_INVALIDA`, desde `InvalidModelStateResponseFactory`;
+- un id mal formado en la ruta o en la query: 400 `ID_INVALIDO`, y un cuerpo que no enlaza: 400 `SOLICITUD_INVALIDA`, desde `InvalidModelStateResponseFactory`;
+- un path inexistente, un método no permitido o un tipo de contenido no soportado: 404 `RECURSO_NO_ENCONTRADO`, 405 `METODO_NO_PERMITIDO` y 415 `TIPO_DE_CONTENIDO_NO_SOPORTADO`, desde `UseStatusCodePages` (con `SuppressMapClientErrors`, nunca un `ProblemDetails`);
 - la falta de token: 401 `NO_AUTENTICADO`;
 - un rol insuficiente: 403 `ACCESO_DENEGADO`, desde los eventos `OnChallenge` y `OnForbidden` de JwtBearer.
+
+**Los códigos y mensajes genéricos son los del catálogo común** (`REGLAS-MINIMAS.md` §2.2, D2.1), idénticos en todos los servicios: viven en `WebApi/Middleware/ErroresGenericos.cs`, copia del de ms-contratos. **Seguridad (S8):** la `FallbackPolicy` exige un usuario autenticado en todo endpoint que no se declare anónimo (solo `/health`), y un token con más de un claim `rol` se queda sin roles en `OnTokenValidated`, así que todo endpoint con roles responde 403, igual que el gateway.
 
 **Histórico.** Antes el middleware capturaba solo `DomainException` y, como única excepción documentada, `ArgumentException`, que traducía a 400 con este mismo formato.
 
@@ -1286,7 +1294,7 @@ sequenceDiagram
     API->>CRH: CrearRutaCommand
     CRH->>RREP: GetByIdAsync repartidorId
     RREP-->>CRH: Repartidor o null
-    Note over CRH: null da 404 REPARTIDOR_NO_ENCONTRADO
+    Note over CRH: null da 400 REPARTIDOR_NO_ENCONTRADO
     CRH->>RREP: TieneRutaActivaAsync repartidorId
     RREP-->>CRH: false
     Note over CRH: true da 409 I11_REPARTIDOR_CON_RUTA_ACTIVA
@@ -1533,29 +1541,29 @@ El orden de inserción es **exactamente el inverso** del resultado, y eso es del
 
 Nomenclatura `<INVARIANTE>_<SLUG_EN_MAYUSCULAS>` (§12.1 del maestro). Todos se lanzan como `DomainException(Error)` y el middleware traduce el `ErrorType` a HTTP una sola vez (§11.9).
 
-**Regla de `ErrorType` aplicada aquí, que es la pregunta más probable de la defensa.** `PARADA_NO_ENCONTRADA` la lanza el propio agregado `RutaEntrega` cuando el `paradaId` recibido no corresponde a ninguna parada **dentro de sus límites**: es una **precondición del comando sobre el agregado**, no una búsqueda de repositorio, y por eso es `Validation` → **400**, nunca `NotFound`. `RUTA_NO_ENCONTRADA` y `REPARTIDOR_NO_ENCONTRADO` sí son búsquedas de la **raíz** del agregado por repositorio, y por eso son `NotFound` → **404**. §12.1 del maestro fija esta distinción y advierte de no copiar el `ErrorType` de un código «parecido».
+**Regla de `ErrorType` aplicada aquí, que es la pregunta más probable de la defensa.** `PARADA_NO_ENCONTRADA` la lanza el propio agregado `RutaEntrega` cuando el `paradaId` recibido no corresponde a ninguna parada **dentro de sus límites**: es una **precondición del comando sobre el agregado**, no una búsqueda de repositorio, y por eso es `Validation` → **400**, nunca `NotFound`. `RUTA_NO_ENCONTRADA` y `REPARTIDOR_NO_ENCONTRADO` sí son búsquedas de la **raíz** del agregado por repositorio, y por eso son `NotFound`. Desde S27 un `NotFound` también responde **400** (el 404 queda para un path inexistente), pero el `ErrorType` sigue distinguiendo la búsqueda de raíz de la precondición del comando. §12.1 del maestro fija esta distinción y advierte de no copiar el `ErrorType` de un código «parecido».
 
 ### 13.1 Errores de invariantes numeradas
 
 | Código | Mensaje | `ErrorType` | HTTP | Dónde se lanza | Invariante |
 |---|---|---|---|---|---|
 | `I1_RUTA_SIN_PARADAS` | La ruta debe tener al menos una parada | `Validation` | 400 | `RutaEntrega.Crear` — **Domain** | I1 |
-| `I2_REPARTIDOR_NO_DISPONIBLE` | El repartidor no esta disponible | `Conflict` | 409 | `Repartidor.AsignarRuta` — **Domain** | I2 |
-| `I2_REPARTIDOR_NO_DISPONIBLE` | El vehiculo del repartidor no tiene capacidad para los paquetes asignados | `Conflict` | 409 | `CrearRutaCommandHandler` — **Application** | I2 |
-| `I3_RUTA_NO_PENDIENTE` | La ruta debe estar pendiente para realizar esta operacion | `Conflict` | 409 | `RutaEntrega.Optimizar`, `RutaEntrega.Iniciar` — **Domain** | I3 |
+| `I2_REPARTIDOR_NO_DISPONIBLE` | El repartidor no está disponible | `Conflict` | 409 | `Repartidor.AsignarRuta` — **Domain** | I2 |
+| `I2_REPARTIDOR_NO_DISPONIBLE` | El vehículo del repartidor no tiene capacidad para los paquetes asignados | `Conflict` | 409 | `CrearRutaCommandHandler` — **Application** | I2 |
+| `I3_RUTA_NO_PENDIENTE` | La ruta debe estar pendiente para realizar esta operación | `Conflict` | 409 | `RutaEntrega.Optimizar`, `RutaEntrega.Iniciar` — **Domain** | I3 |
 | `I3_RUTA_NO_OPTIMIZADA` | La ruta debe estar optimizada antes de iniciarse | `Conflict` | 409 | `RutaEntrega.Iniciar` — **Domain** | I3 |
 | `I4_TRANSICION_INVALIDA` | La ruta debe estar en camino para confirmar o reportar una entrega | `Conflict` | 409 | `RutaEntrega.ConfirmarEntrega`, `RutaEntrega.ReportarIncidencia` — **Domain** | I4 |
-| `I4_TRANSICION_INVALIDA` | La parada ya esta resuelta y no admite una nueva transicion | `Conflict` | 409 | `ParadaEntrega.ConfirmarEntrega`, `ParadaEntrega.ReportarIncidencia` — **Domain** | I4 |
+| `I4_TRANSICION_INVALIDA` | La parada ya está resuelta y no admite una nueva transición | `Conflict` | 409 | `ParadaEntrega.ConfirmarEntrega`, `ParadaEntrega.ReportarIncidencia` — **Domain** | I4 |
 | `I5_CONSTANCIA_REQUERIDA` | La constancia de entrega es obligatoria para confirmar la entrega | `Validation` | 400 | `ParadaEntrega.ConfirmarEntrega` — **Domain** | I5 |
 | `I5_INCIDENCIA_REQUERIDA` | La incidencia es obligatoria para reportar la entrega | `Validation` | 400 | `ParadaEntrega.ReportarIncidencia` — **Domain** | I5 |
 | `I6_PARADAS_PENDIENTES` | La ruta no puede completarse porque tiene paradas sin resolver | `Conflict` | 409 | `RutaEntrega.Completar` — **Domain** | I6 |
-| `I8_ORDEN_PARADAS_INVALIDO` | El orden calculado para las paradas no forma una secuencia valida | `Validation` | 400 | `RutaEntrega.Optimizar` (guard final) — **Domain** | I8 |
+| `I8_ORDEN_PARADAS_INVALIDO` | El orden calculado para las paradas no forma una secuencia válida | `Validation` | 400 | `RutaEntrega.Optimizar` (guard final) — **Domain** | I8 |
 | `I8_ORDEN_PARADAS_INVALIDO` | El orden de la parada debe ser mayor o igual a 1 | `Validation` | 400 | `ParadaEntrega.AsignarOrden` — **Domain** | I8 |
-| `I9_PAQUETE_YA_ASIGNADO` | Uno o mas paquetes ya estan asignados a otra ruta | `Conflict` | 409 | `CrearRutaCommandHandler` — **Application** | I9 |
+| `I9_PAQUETE_YA_ASIGNADO` | Uno o más paquetes ya están asignados a otra ruta | `Conflict` | 409 | `CrearRutaCommandHandler` — **Application** | I9 |
 | `I10_PAQUETES_FECHA_DISTINTA` | Todos los paquetes de la ruta deben corresponder a la misma fecha de entrega | `Validation` | 400 | `CrearRutaCommandHandler` — **Application** | I10 |
 | `I11_REPARTIDOR_CON_RUTA_ACTIVA` | El repartidor ya tiene una ruta activa | `Conflict` | 409 | `CrearRutaCommandHandler` — **Application** | I11 |
 | `I13_RUTA_NO_CANCELABLE` | La ruta solo puede cancelarse desde pendiente o en camino | `Conflict` | 409 | `RutaEntrega.Cancelar` — **Domain** | I13 |
-| `I13_MOTIVO_REQUERIDO` | El motivo de cancelacion es obligatorio | `Validation` | 400 | `RutaEntrega.Cancelar` — **Domain** | I13 |
+| `I13_MOTIVO_REQUERIDO` | El motivo de cancelación es obligatorio | `Validation` | 400 | `RutaEntrega.Cancelar` — **Domain** | I13 |
 | `I15_RUTA_NO_PENDIENTE_PARA_RETIRO` | Solo se pueden retirar paradas de una ruta pendiente | `Conflict` | 409 | `RutaEntrega.RetirarParadas` — **Domain** | I15 |
 | `I15_MOTIVO_REQUERIDO` | El motivo del retiro de paradas es obligatorio | `Validation` | 400 | `RutaEntrega.RetirarParadas` — **Domain** | I15 |
 
@@ -1565,43 +1573,43 @@ Nomenclatura `<INVARIANTE>_<SLUG_EN_MAYUSCULAS>` (§12.1 del maestro). Todos se 
 
 | Código | Mensaje | `ErrorType` | HTTP | Dónde se lanza | Invariante |
 |---|---|---|---|---|---|
-| `RUTA_NO_ENCONTRADA` | No se encontro la ruta solicitada | `NotFound` | 404 | Los seis handlers de comando sobre rutas — **Application**; `GetRutaByIdHandler`, `GetRutaDelDiaHandler`, `GetMapaRutaHandler` — **Infrastructure/Queries** | — (búsqueda de raíz) |
-| `REPARTIDOR_NO_ENCONTRADO` | No se encontro el repartidor solicitado | `NotFound` | 404 | `CrearRutaCommandHandler` y las dos políticas de liberación — **Application** | — (búsqueda de raíz) |
+| `RUTA_NO_ENCONTRADA` | No se encontró la ruta solicitada | `NotFound` | 400 | Los seis handlers de comando sobre rutas — **Application**; `GetRutaByIdHandler`, `GetRutaDelDiaHandler`, `GetMapaRutaHandler` — **Infrastructure/Queries** | — (búsqueda de raíz) |
+| `REPARTIDOR_NO_ENCONTRADO` | No se encontró el repartidor solicitado | `NotFound` | 400 | `CrearRutaCommandHandler` y las dos políticas de liberación — **Application** | — (búsqueda de raíz) |
 | `PARADA_NO_ENCONTRADA` | La parada indicada no pertenece a esta ruta | `Validation` | **400** | `RutaEntrega.BuscarParada` — **Domain** | — (precondición del comando) |
 | `RANGO_FECHAS_INVALIDO` | La fecha 'desde' no puede ser posterior a la fecha 'hasta' | `Validation` | 400 | `GetHistorialConstanciasHandler` — **Infrastructure/Queries** | — |
 | `EVIDENCIA_ARCHIVO_REQUERIDO` | El archivo de evidencia es obligatorio para confirmar la entrega | `Validation` | 400 | `ConfirmarEntregaCommandHandler` — **Application** | RN-16 |
 | `PAQUETE_LISTO_PACIENTE_ID_REQUERIDO` | El pacienteId del paquete es obligatorio | `Validation` | 400 | `ProcesarPaquetesListosCommandHandler` — **Application** | I14 |
 | `PAQUETE_LISTO_CONTRATO_CATERING_REQUERIDO` | El contratoCateringId del paquete es obligatorio | `Validation` | 400 | `ProcesarPaquetesListosCommandHandler` — **Application** | I14 |
 
-`REPARTIDOR_NO_ENCONTRADO` lanzado **desde una política** produce un 404 en una petición donde el cliente no pidió ningún repartidor —`POST /api/rutas/{id}/completar`—. Es deliberado (§8.2): es una referencia interna rota y el diseño prefiere fallar ruidosamente antes que dejar a alguien inexistente marcado como ocupado para siempre.
+`REPARTIDOR_NO_ENCONTRADO` lanzado **desde una política** produce un 400 en una petición donde el cliente no pidió ningún repartidor —`POST /api/rutas/{id}/completar`—. Es deliberado (§8.2): es una referencia interna rota y el diseño prefiere fallar ruidosamente antes que dejar a alguien inexistente marcado como ocupado para siempre.
 
 ### 13.3 Errores de validación de Value Objects
 
 | Código | Mensaje | `ErrorType` | HTTP | Dónde se lanza |
 |---|---|---|---|---|
-| `ID_VACIO` | El identificador no puede estar vacio | `Validation` | 400 | `TypedIdValidator.Validar`, desde cualquier `From(Guid)` — **Domain** |
+| `ID_INVALIDO` | El identificador '{campo}' no tiene un formato válido. | `Validation` | 400 | `TypedIdValidator.Validar(id, campo)`, desde cualquier `From(Guid)` — **Domain**. Es el código genérico de D2.1 (S27), el mismo de un id mal formado en la ruta |
 | `COORDENADAS_LATITUD_INVALIDA` | La latitud debe estar entre -90 y 90 grados | `Validation` | 400 | `Coordenadas` — **Domain** |
 | `COORDENADAS_LONGITUD_INVALIDA` | La longitud debe estar entre -180 y 180 grados | `Validation` | 400 | `Coordenadas` — **Domain** |
 | `DIRECCION_CALLE_REQUERIDA` | La calle es obligatoria | `Validation` | 400 | `DireccionGeo` — **Domain** |
 | `DIRECCION_ZONA_REQUERIDA` | La zona es obligatoria | `Validation` | 400 | `DireccionGeo` — **Domain** |
 | `DIRECCION_CIUDAD_REQUERIDA` | La ciudad es obligatoria | `Validation` | 400 | `DireccionGeo` — **Domain** |
 | `DIRECCION_COORDENADAS_REQUERIDAS` | Las coordenadas son obligatorias | `Validation` | 400 | `DireccionGeo` — **Domain** (RN-15) |
-| `VEHICULO_TIPO_REQUERIDO` | El tipo de vehiculo es obligatorio | `Validation` | 400 | `Vehiculo` — **Domain** |
-| `VEHICULO_PLACA_REQUERIDA` | La placa del vehiculo es obligatoria | `Validation` | 400 | `Vehiculo` — **Domain** |
+| `VEHICULO_TIPO_REQUERIDO` | El tipo de vehículo es obligatorio | `Validation` | 400 | `Vehiculo` — **Domain** |
+| `VEHICULO_PLACA_REQUERIDA` | La placa del vehículo es obligatoria | `Validation` | 400 | `Vehiculo` — **Domain** |
 | `VEHICULO_CAPACIDAD_INVALIDA` | La capacidad de paquetes debe ser mayor a cero | `Validation` | 400 | `Vehiculo` — **Domain** |
 | `CONSTANCIA_URL_REQUERIDA` | La URL de la evidencia es obligatoria | `Validation` | 400 | `ConstanciaEntrega` — **Domain** (RN-16) |
 | `CONSTANCIA_RECEPTOR_REQUERIDO` | El nombre del receptor es obligatorio | `Validation` | 400 | `ConstanciaEntrega` — **Domain** (RN-16) |
-| `INCIDENCIA_DESCRIPCION_REQUERIDA` | La descripcion de la incidencia es obligatoria | `Validation` | 400 | `IncidenciaEntrega` — **Domain** |
+| `INCIDENCIA_DESCRIPCION_REQUERIDA` | La descripción de la incidencia es obligatoria | `Validation` | 400 | `IncidenciaEntrega` — **Domain** |
 | `REPARTIDOR_NOMBRE_REQUERIDO` | El nombre del repartidor es obligatorio | `Validation` | 400 | `Repartidor` — **Domain** |
-| `REPARTIDOR_TELEFONO_REQUERIDO` | El telefono del repartidor es obligatorio | `Validation` | 400 | `Repartidor` — **Domain** |
-| `REPARTIDOR_VEHICULO_REQUERIDO` | El vehiculo del repartidor es obligatorio | `Validation` | 400 | `Repartidor` — **Domain** |
+| `REPARTIDOR_TELEFONO_REQUERIDO` | El teléfono del repartidor es obligatorio | `Validation` | 400 | `Repartidor` — **Domain** |
+| `REPARTIDOR_VEHICULO_REQUERIDO` | El vehículo del repartidor es obligatorio | `Validation` | 400 | `Repartidor` — **Domain** |
 | `PAQUETE_RUTA_PAQUETE_ID_REQUERIDO` | El id del paquete es obligatorio | `Validation` | 400 | `PaqueteParaRuta` — **Domain** |
 | `PAQUETE_RUTA_PACIENTE_ID_REQUERIDO` | El id del paciente es obligatorio | `Validation` | 400 | `PaqueteParaRuta` — **Domain** (I14) |
 | `PAQUETE_RUTA_PACIENTE_NOMBRE_REQUERIDO` | El nombre del paciente es obligatorio | `Validation` | 400 | `PaqueteParaRuta` — **Domain** |
-| `PAQUETE_RUTA_DIRECCION_REQUERIDA` | La direccion de entrega es obligatoria | `Validation` | 400 | `PaqueteParaRuta` — **Domain** |
+| `PAQUETE_RUTA_DIRECCION_REQUERIDA` | La dirección de entrega es obligatoria | `Validation` | 400 | `PaqueteParaRuta` — **Domain** |
 | `PAQUETE_RUTA_CONTRATO_CATERING_REQUERIDO` | El id del contrato de catering es obligatorio | `Validation` | 400 | `PaqueteParaRuta` — **Domain** (I14) |
 
-**Los mensajes se declaran sin tildes en el código** —`"El repartidor no esta disponible"`— y así viajan en el cuerpo de la respuesta. Es una decisión de portabilidad de la codificación de los archivos fuente, no un descuido ortográfico; la prosa de este documento sí las lleva.
+**Los mensajes se declaran sin tildes en el código** —`"El repartidor no está disponible"`— y así viajan en el cuerpo de la respuesta. Es una decisión de portabilidad de la codificación de los archivos fuente, no un descuido ortográfico; la prosa de este documento sí las lleva.
 
 **Los errores catalogados en `RutaErrors` que solo se lanzan desde Application** —`I9`, `I10`, `I11`, la mitad de capacidad de `I2`, `EVIDENCIA_ARCHIVO_REQUERIDO`, `RANGO_FECHAS_INVALIDO`, `RUTA_NO_ENCONTRADA`— están declarados en Domain para **reutilizar el mismo `Error` desde ambas capas**, no porque el agregado los garantice (§6.2 y §12.1 del maestro).
 
@@ -1993,7 +2001,7 @@ Solo los handlers donde la lógica **no** puede vivir en el agregado (§13.2 del
 | **I9** | `CrearRutaCommandHandlerTests.Handle_paquete_no_esta_POR_ASIGNAR_lanza_I9_PAQUETE_YA_ASIGNADO` | Un `paqueteId` ausente del pool `POR_ASIGNAR` —ya asignado o inexistente— es indistinguible y se rechaza igual |
 | **I10** | `CrearRutaCommandHandlerTests.Handle_paquete_con_fecha_distinta_lanza_I10_PAQUETES_FECHA_DISTINTA` | Un paquete presente en el pool pero de otra fecha da **I10, no I9**: es la prueba de que la consulta sin filtro de fecha de §6.3 sirve para lo que se diseñó |
 | **I11** | `CrearRutaCommandHandlerTests.Handle_repartidor_con_ruta_activa_lanza_I11_REPARTIDOR_CON_RUTA_ACTIVA` | Un repartidor con ruta `PENDIENTE` o `EN_CAMINO` no toma otra |
-| — | `CrearRutaCommandHandlerTests.Handle_repartidor_inexistente_lanza_REPARTIDOR_NO_ENCONTRADO` | Búsqueda de raíz por repositorio → `NotFound` → 404 |
+| — | `CrearRutaCommandHandlerTests.Handle_repartidor_inexistente_lanza_REPARTIDOR_NO_ENCONTRADO` | Búsqueda de raíz por repositorio → `NotFound` → 400 (S27) |
 | — | `CrearRutaCommandHandlerTests.Handle_caso_feliz_crea_la_ruta_asigna_al_repartidor_y_marca_los_paquetes` | Los **tres efectos** del comando ocurren: ruta creada, repartidor no disponible, paquetes `ASIGNADO` |
 | RN-16 | `ConfirmarEntregaHandlerTests.Handle_sin_archivo_lanza_EVIDENCIA_ARCHIVO_REQUERIDO` | La evidencia es obligatoria y se comprueba **antes** de tocar el repositorio |
 | RN-16 | `ConfirmarEntregaHandlerTests.Handle_con_archivo_guarda_la_evidencia_y_la_url_queda_en_la_constancia` | La URL que devuelve el storage es exactamente la que termina en `ConstanciaEntrega.UrlEvidencia` |
@@ -2041,13 +2049,14 @@ Proyecto `tests/Logistica.IntegrationTests`, con `WebApplicationFactory<Program>
 
 | Flujo | Recorrido | Camino correcto | Camino incorrecto |
 |---|---|---|---|
-| **F1-RutaOptimizada** | §12.1 | `POST /api/integracion/paquetes-listos` → `POST /api/rutas` → `POST /api/rutas/{id}/optimizar` → 200 y `RutaOptimizadaGenerada` publicado | Repartidor con ruta activa → 409 `I11_REPARTIDOR_CON_RUTA_ACTIVA`; repartidor inexistente → 404 `REPARTIDOR_NO_ENCONTRADO` |
+| **F1-RutaOptimizada** | §12.1 | `POST /api/integracion/paquetes-listos` → `POST /api/rutas` → `POST /api/rutas/{id}/optimizar` → 200 y `RutaOptimizadaGenerada` publicado | Repartidor con ruta activa → 409 `I11_REPARTIDOR_CON_RUTA_ACTIVA`; repartidor inexistente → 400 `REPARTIDOR_NO_ENCONTRADO` |
 | **F2-ConfirmacionDeEntrega** | §12.2 | `POST …/confirmar` multipart con evidencia → 200, constancia guardada y `EntregaConfirmada` publicado | Confirmar otra vez la misma parada → 409 `I4_TRANSICION_INVALIDA`, la constancia original no se sobrescribe |
 | **F3-Incidencia** | §12.3 | `POST …/incidencia` con motivo `DIRECCION_NO_ENCONTRADA` → 200 e `IncidenciaEntregaRegistrada` publicado | Incidencia sobre una parada ya confirmada → 409 `I4_TRANSICION_INVALIDA` |
 | **F4-InboxAtomico** | §9.3, M5 | Mensaje válido procesado dos veces → efecto una vez y una fila de inbox | Manejador que escribe y falla → sin efecto ni marca (rollback); payload roto → DLQ sin marca |
 | **F5-Cancelaciones** | §9.2.2, I15 | `contrato.cancelado` retira la parada de la ruta `PENDIENTE` y descarta el paquete; `calendario.cancelado` que vacía la ruta la cancela y libera al repartidor | Ruta `EN_CAMINO`: no se toca y el paquete sigue `ASIGNADO` |
-| **F6-Evidencias** | §11.7, §14.2.6 | Admin y repartidor leen la evidencia → 200 con los bytes; paciente dueño → 200; la fila guarda tamaño, tipo y SHA-256; `ETag` + `Cache-Control: private`, y 304 con `If-None-Match`; incidencia con foto → 200 | Reconfirmar → 409 `I4_TRANSICION_INVALIDA` y una sola fila en `evidencias`; modificar o borrar una evidencia → lanza y la fila queda intacta; sin token → 401 `NO_AUTENTICADO`; paciente ajeno, sin claim o sondeando un id → 403 `EVIDENCIA_ACCESO_DENEGADO`; rol sin acceso → 403 `ACCESO_DENEGADO`; id inválido o nombre de la fase en disco → 400 `EVIDENCIA_NOMBRE_INVALIDO`; inexistente → 404 `EVIDENCIA_NO_ENCONTRADA` |
-| **F7-Errores** | §11.9, S19 | — | Cuerpo inválido → 400 `SOLICITUD_INVALIDA`; rol insuficiente → 403 `ACCESO_DENEGADO`; ninguna entrada realista devuelve 500 |
+| **F6-Evidencias** | §11.7, §14.2.6 | Admin y repartidor leen la evidencia → 200 con los bytes; paciente dueño → 200; la fila guarda tamaño, tipo y SHA-256; `ETag` + `Cache-Control: private`, y 304 con `If-None-Match`; incidencia con foto → 200 | Reconfirmar → 409 `I4_TRANSICION_INVALIDA` y una sola fila en `evidencias`; modificar o borrar una evidencia → lanza y la fila queda intacta; sin token → 401 `NO_AUTENTICADO`; paciente ajeno, sin claim o sondeando un id → 403 `ACCESO_DENEGADO`; rol sin acceso → 403 `ACCESO_DENEGADO`; id inválido o nombre de la fase en disco → 400 `EVIDENCIA_NOMBRE_INVALIDO`; inexistente → 400 `EVIDENCIA_NO_ENCONTRADA` |
+| **F7-Errores** | §11.9, S19, S27 | — | Cuerpo inválido → 400 `SOLICITUD_INVALIDA`; id mal formado en la ruta → 400 `ID_INVALIDO`; ruta inexistente → 400 `RUTA_NO_ENCONTRADA`; path inexistente → 404 `RECURSO_NO_ENCONTRADO`; 415 `TIPO_DE_CONTENIDO_NO_SOPORTADO`; rol insuficiente o token con varios roles → 403 `ACCESO_DENEGADO`; los casos genéricos del middleware (413, 409 de concurrencia y de datos, 503, 500) con el código y el mensaje de D2.1 (`MiddlewareDeErroresTests`); ninguna entrada realista devuelve 500 |
+| **F9-Respuestas** | §11, S27 | `/health` anónimo con `{estado, componentes}` de la base y el broker; registrar repartidor, crear, optimizar, iniciar, confirmar, reportar incidencia, completar y cancelar → 200 con el recurso | Broker caído → 503 con `broker` en `NO_DISPONIBLE` |
 
 Mínimo exigido: dos flujos completos con su camino incorrecto. Los pasos exactos, los cuerpos y los códigos salen de §11, §12 y §13 de este documento; si al escribir un test alguno no coincide con el código, es una incoherencia y se registra.
 
@@ -2198,7 +2207,7 @@ La migración se genera **sin errores** —el fallo típico de esta fase es el c
 
 **Condición de cierre verificable:** la API levanta, `/swagger` responde, y se ejecuta manualmente esta secuencia **contra PostgreSQL real y con coordenadas reales**:
 
-registrar repartidor → `POST /api/integracion/paquetes-listos` con 3 a 5 paquetes dispersos → crear ruta → optimizar → **verificar que el `orden` resultante tiene sentido geográfico** (las paradas cercanas entre sí quedan consecutivas) → confirmar una entrega con archivo y `coordenadasConfirmacion` → comprobar que `GET /evidencias/{evidenciaId}` devuelve la imagen → registrar una incidencia con `motivo=DIRECCION_NO_ENCONTRADA` → completar la ruta → y los tres casos negativos que más se equivocan: **I4 resolviendo dos veces la misma parada (409), I3 iniciando una ruta sin optimizar (409) y `RUTA_NO_ENCONTRADA` con un id inexistente (404)**.
+registrar repartidor → `POST /api/integracion/paquetes-listos` con 3 a 5 paquetes dispersos → crear ruta → optimizar → **verificar que el `orden` resultante tiene sentido geográfico** (las paradas cercanas entre sí quedan consecutivas) → confirmar una entrega con archivo y `coordenadasConfirmacion` → comprobar que `GET /evidencias/{evidenciaId}` devuelve la imagen → registrar una incidencia con `motivo=DIRECCION_NO_ENCONTRADA` → completar la ruta → y los tres casos negativos que más se equivocan: **I4 resolviendo dos veces la misma parada (409), I3 iniciando una ruta sin optimizar (409) y `RUTA_NO_ENCONTRADA` con un id inexistente (400, S27)**.
 
 Si la incidencia con motivo compuesto devuelve 500, el fallo es el binding de enums de §11.4 y se corrige antes de cerrar la fase, no después.
 
@@ -2408,7 +2417,7 @@ Esta sección aplica el camino de evolución de §10.6 del maestro para la defen
 | `LoggingIntegrationEventPublisher` escribe el evento en el log | `OutboxIntegrationEventPublisher` agrega la fila a `outbox_messages` dentro de `UnitOfWork.CommitAsync`, antes de `SaveChangesAsync` (§12.6). `OutboxPublisherBackgroundService` la publica en RabbitMQ con *publisher confirms* |
 | `POST /api/integracion/paquetes-listos` | `PaquetesListosManejador`, a través de `ConsumidorEventosIntegracion`: cola `ms-logistica.eventos`, routing key `paquetes.listos`, inbox `eventos_procesados` y DLQ `ms-logistica.eventos.dlq`. Envía el mismo `ProcesarPaquetesListosCommand`, así que **I12 sigue intacta**. **`IntegracionController` se eliminó** |
 | Sin autenticación | JWT emitido por el API Gateway (claim `rol`). Rutas: `admin` y `repartidor` (crear, optimizar, completar y cancelar, solo `admin`). Paradas: `admin` y `repartidor` (HU-40/HU-41). Resto: `admin` |
-| Sin descubrimiento | Registro en Consul como `ms-logistica`, con health check `GET /health` |
+| Sin descubrimiento | Registro en Consul como `ms-logistica`, con health check `GET /health`: anónimo, comprueba la base y el broker y responde el JSON común `{estado, componentes[{nombre, estado}]}` con `DISPONIBLE`/`NO_DISPONIBLE`, 200 o 503 (H2, S27) |
 | Solo PostgreSQL en Docker | `Dockerfile` y `docker-compose.yml` propios, sin volumen de evidencias: viven en PostgreSQL (S25). Migraciones al arrancar con `Database:MigrarAlArrancar=true` |
 
 Eventos que publica, con las mismas formas de §9:

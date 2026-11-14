@@ -103,7 +103,8 @@ vocabulario del error es vocabulario de dominio (§6.2, SISTEMA.md §12.1).
 **`PARADA_NO_ENCONTRADA` es `Validation` → 400, nunca `NotFound`:** la lanza el
 agregado cuando el `paradaId` no está dentro de sus límites, y eso es una
 precondición del comando, no una búsqueda. `RUTA_NO_ENCONTRADA` y
-`REPARTIDOR_NO_ENCONTRADO` sí son búsquedas de raíz, y sí son 404.
+`REPARTIDOR_NO_ENCONTRADO` sí son búsquedas de raíz (`NotFound`). Desde S27 el
+middleware responde 400 a todo `NotFound`: el 404 queda solo para un path que no existe.
 
 **I5 se garantiza anulando el otro VO.** `ConfirmarEntrega` asigna la constancia
 **y pone `Incidencia = null`**; `ReportarIncidencia` hace lo simétrico. Es la

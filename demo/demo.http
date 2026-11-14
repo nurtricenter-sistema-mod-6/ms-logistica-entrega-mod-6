@@ -12,6 +12,11 @@
 ###   3. Extensión "REST Client" (humao.rest-client) de VS Code, para las variables
 ###      {{nombreDeRequest.response.body...}} que encadenan una petición con la siguiente.
 ###
+### S27 (plan de adecuación, P8b): toda escritura responde 200 con el recurso como lo
+### devuelve su GET (RepartidorDto o RutaDetalleDto), por eso los ids se leen de
+### $.repartidorId y $.rutaId. Un id que no existe es 400 con el código de su entidad y
+### el 404 queda solo para un path inexistente.
+###
 ### Los paqueteId/pacienteId/contratoCateringId son inventados aquí a propósito: BC6 no
 ### geocodifica ni genera estos identificadores, los recibe de BC5 tal cual (§9.11 del
 ### maestro). repartidorId, rutaId y paradaId sí nacen dentro de BC6 (Guid.NewGuid() en
@@ -82,7 +87,7 @@ Content-Type: application/json
 
 ###
 
-@repartidorId1 = {{registrarRepartidor1.response.body.$}}
+@repartidorId1 = {{registrarRepartidor1.response.body.$.repartidorId}}
 
 # @name registrarRepartidor2
 POST {{baseUrl}}/api/repartidores
@@ -98,7 +103,7 @@ Content-Type: application/json
 
 ###
 
-@repartidorId2 = {{registrarRepartidor2.response.body.$}}
+@repartidorId2 = {{registrarRepartidor2.response.body.$.repartidorId}}
 
 
 ### ================================================================================
@@ -470,7 +475,7 @@ Content-Type: application/json
 
 ###
 
-@rutaId1 = {{crearRuta1.response.body.$}}
+@rutaId1 = {{crearRuta1.response.body.$.rutaId}}
 
 
 ### ================================================================================
@@ -913,7 +918,7 @@ Content-Type: application/json
 
 ###
 
-@rutaId2 = {{crearRuta2.response.body.$}}
+@rutaId2 = {{crearRuta2.response.body.$.rutaId}}
 
 ###
 
@@ -1005,11 +1010,11 @@ Content-Type: application/json
 
 
 ### ================================================================================
-### 28. GET /api/rutas/{guid inexistente} → 404 RUTA_NO_ENCONTRADA. Es una búsqueda de
+### 28. GET /api/rutas/{guid inexistente} → 400 RUTA_NO_ENCONTRADA (S27). Es una búsqueda de
 ### la RAÍZ del agregado por repositorio (RutaErrors, catálogo declarado en Domain,
 ### lanzado desde Application/Infrastructure), distinto de PARADA_NO_ENCONTRADA del
 ### punto 27.a, que es una precondición del comando sobre un agregado ya cargado y por
-### eso es 400. Los dos juntos demuestran la distinción de ErrorType de §13 DESIGN.md:
+### eso es 400. Los dos responden 400, pero conservan la distinción de ErrorType de §13 DESIGN.md:
 ### NotFound cuando falla encontrar la raíz, Validation cuando la raíz existe pero el
 ### comando pide algo que está fuera de sus límites.
 ### ================================================================================

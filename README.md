@@ -320,9 +320,13 @@ justificada porque el mapeo a DTO necesita EF Core materializado, no traducido a
 ## 6. Endpoints de la API
 
 Siete controllers, todos finos: arman el `command` o la `query`, lo envían por MediatR y
-devuelven el resultado. El happy path responde siempre `200 OK`, incluidos los `POST` de
-creación; cualquier otro código lo produce **exclusivamente** el middleware de excepciones al
-traducir un `DomainException` (§11 y §13 `docs/DESIGN.md`).
+devuelven el resultado. El happy path responde siempre `200 OK` con el recurso como lo devuelve
+su lectura (S27): registrar un repartidor devuelve `RepartidorDto`, y crear una ruta y cada
+comando sobre ella o sus paradas devuelven `RutaDetalleDto`, nunca un id suelto ni un cuerpo
+vacío. Cualquier otro código lo produce el middleware de excepciones con `{codigo, mensaje}` y el
+catálogo común de `REGLAS-MINIMAS.md` §2.2: un id que no existe es 400 con el código de su
+entidad, un id mal formado es 400 `ID_INVALIDO` y el 404 queda solo para un path inexistente
+(§11 y §13 `docs/DESIGN.md`).
 
 | Caso de uso | HU | Método | Ruta |
 |---|---|---|---|
@@ -358,7 +362,12 @@ El gateway aplica la misma matriz (`ms-api-gateway/MsApiGateway/matriz-roles.jso
 | `POST /api/rutas`, `POST /api/rutas/{id}/optimizar`, `.../completar`, `.../cancelar` | admin |
 | `/api/repartidores`, `/api/paquetes`, `/api/entregas`, `/api/constancias` | admin |
 | `GET /evidencias/{evidenciaId}` | admin, repartidor, paciente (solo las de sus entregas, por `paciente_id`) |
-| `GET /health` | público (lo consulta Consul) |
+| `GET /health` | público (lo consulta Consul); responde `{estado, componentes}` con la base y el broker |
+| Cualquier otro endpoint | autenticado por defecto (`FallbackPolicy`, S8) |
+
+Un token con más de un claim `rol` no tiene ninguno: todo endpoint con roles responde 403
+`ACCESO_DENEGADO`, igual que el gateway. El paciente que pide una evidencia ajena recibe el
+mismo 403 `ACCESO_DENEGADO` (S26).
 
 `confirmar` e `incidencia` son los **únicos dos** endpoints `multipart/form-data` del
 microservicio; todos los demás son JSON. El detalle de cuerpos y códigos de error de cada uno

@@ -1,6 +1,25 @@
-@Logistica.WebApi_HostAddress = http://localhost:5021
+### Pruebas rápidas de ms-logistica contra el puerto directo (el recorrido completo está
+### en demo/demo.http). Todo endpoint salvo /health exige el JWT que emite el API Gateway:
+### POST http://localhost:5000/auth/login y pegar el token en @token.
 
-GET {{Logistica.WebApi_HostAddress}}/weatherforecast/
-Accept: application/json
+@host = http://localhost:5060
+@token = pegar-aqui-el-token-de-admin
 
-###
+### /health es anónimo: {estado, componentes[{nombre, estado}]} con la base y el broker (H2, S27)
+GET {{host}}/health
+
+### Repartidores (admin)
+GET {{host}}/api/repartidores?disponibles=true
+Authorization: Bearer {{token}}
+
+### Id mal formado en la ruta → 400 ID_INVALIDO (T31)
+GET {{host}}/api/rutas/no-es-guid
+Authorization: Bearer {{token}}
+
+### Ruta que no existe → 400 RUTA_NO_ENCONTRADA (S27: el 404 es solo para un path inexistente)
+GET {{host}}/api/rutas/d0000000-0000-4000-8000-000000000001
+Authorization: Bearer {{token}}
+
+### Path inexistente → 404 RECURSO_NO_ENCONTRADO
+GET {{host}}/api/no-existe
+Authorization: Bearer {{token}}
