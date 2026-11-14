@@ -148,6 +148,34 @@ public sealed class ErroresTests : IClassFixture<LogisticaWebApplicationFactory>
             "No tiene permiso para realizar esta operación.");
     }
 
+    [Fact]
+    public async Task Get_con_token_de_varios_roles_devuelve_403_aunque_uno_sea_admin()
+    {
+        // Arrange: S8 (REGLAS-MINIMAS, L50 #17), a token with more than one rol keeps none,
+        // the same as the gateway
+        _client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue(
+            "Bearer", TokenDePrueba.GenerarConRoles(["paciente", "admin"]));
+
+        // Act
+        var response = await _client.GetAsync("/api/repartidores");
+
+        // Assert
+        await AfirmarAsync(response, HttpStatusCode.Forbidden, "ACCESO_DENEGADO");
+    }
+
+    [Fact]
+    public async Task Get_health_sin_token_sigue_respondiendo_200()
+    {
+        // Arrange: S8, /health is the only anonymous endpoint (pins it under the FallbackPolicy)
+        _client.DefaultRequestHeaders.Authorization = null;
+
+        // Act
+        var response = await _client.GetAsync("/health");
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
     private static async Task AfirmarAsync(HttpResponseMessage response, HttpStatusCode esperado, string codigo,
         string? mensaje = null)
     {

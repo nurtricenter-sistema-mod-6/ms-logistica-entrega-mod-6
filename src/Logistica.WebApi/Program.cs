@@ -1,4 +1,5 @@
 ﻿using System.Globalization;
+using System.Security.Claims;
 using System.Text;
 using System.Text.Json.Serialization;
 using Logistica.Application.PaquetesRecibidos;
@@ -8,6 +9,7 @@ using Logistica.WebApi.Middleware;
 using Logistica.WebApi.ServiceDiscovery;
 using MediatR;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 
@@ -59,6 +61,18 @@ builder.Services
         // §11.9 (S19, S27): 401 and 403 also answer {codigo, mensaje} with the common catalog.
         options.Events = new JwtBearerEvents
         {
+            // S8 (REGLAS-MINIMAS, L50 #17): a token with more than one rol keeps none, so every
+            // endpoint with roles answers 403, the same as the gateway.
+            OnTokenValidated = context =>
+            {
+                if (context.Principal?.Identity is ClaimsIdentity identidad)
+                {
+                    var roles = identidad.FindAll("rol").ToList();
+                    if (roles.Count > 1)
+                        roles.ForEach(identidad.RemoveClaim);
+                }
+                return Task.CompletedTask;
+            },
             OnChallenge = async context =>
             {
                 context.HandleResponse();
@@ -92,7 +106,10 @@ builder.Services.Configure<Microsoft.AspNetCore.Mvc.ApiBehaviorOptions>(options 
             : ErroresGenericos.CampoInvalido(campo));
     };
 });
-builder.Services.AddAuthorization();
+// S8 (REGLAS-MINIMAS): every endpoint requires authentication unless it is declared anonymous
+// (only /health).
+builder.Services.AddAuthorization(options =>
+    options.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
 
 // Service Discovery: se registra en Consul con health check a GET /health.
 builder.Services.AddHealthChecks().AddDbContextCheck<LogisticaDbContext>();
@@ -132,7 +149,7 @@ app.UseHttpsRedirection();
 app.UseAuthentication();
 app.UseAuthorization();
 
-app.MapHealthChecks("/health");
+app.MapHealthChecks("/health").AllowAnonymous();
 app.MapControllers();
 
 app.Run();

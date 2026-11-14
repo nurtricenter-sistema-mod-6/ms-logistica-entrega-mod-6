@@ -12,13 +12,17 @@ namespace Logistica.IntegrationTests.Setup;
 public static class TokenDePrueba
 {
     // pacienteId: the "paciente_id" claim the gateway issues to a patient (DESIGN.md §11.7).
-    public static string Generar(string rol, Guid? pacienteId = null)
+    public static string Generar(string rol, Guid? pacienteId = null) => GenerarConRoles([rol], pacienteId);
+
+    // S8 (REGLAS-MINIMAS): a token may carry the "rol" claim more than once (a list in the JSON).
+    public static string GenerarConRoles(IReadOnlyCollection<string> roles, Guid? pacienteId = null)
     {
         var credenciales = new SigningCredentials(
             new SymmetricSecurityKey(Encoding.UTF8.GetBytes("nurtricenter-secreto-compartido-2026")),
             SecurityAlgorithms.HmacSha256);
 
-        var claims = new List<Claim> { new(JwtRegisteredClaimNames.Sub, "tests"), new("rol", rol) };
+        var claims = new List<Claim> { new(JwtRegisteredClaimNames.Sub, "tests") };
+        claims.AddRange(roles.Select(rol => new Claim("rol", rol)));
         if (pacienteId is { } id)
             claims.Add(new Claim("paciente_id", id.ToString()));
 
