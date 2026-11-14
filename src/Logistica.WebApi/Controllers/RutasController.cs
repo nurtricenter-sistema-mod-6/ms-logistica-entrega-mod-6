@@ -21,44 +21,44 @@ public sealed class RutasController(ISender sender) : ControllerBase
 {
     [HttpPost]
     [Authorize(Roles = "admin")]
-    public async Task<ActionResult<Guid>> Crear(CrearRutaRequest request, CancellationToken ct)
+    public async Task<ActionResult<RutaDetalleDto>> Crear(CrearRutaRequest request, CancellationToken ct)
     {
         var rutaId = await sender.Send(new CrearRutaCommand(request.Fecha, request.RepartidorId, request.PaqueteIds), ct);
-        return Ok(rutaId);
+        return await RutaAsync(rutaId, ct);
     }
 
     [HttpPost("{id}/optimizar")]
     [Authorize(Roles = "admin")]
-    public async Task<IActionResult> Optimizar(Guid id, OptimizarRutaRequest request, CancellationToken ct)
+    public async Task<ActionResult<RutaDetalleDto>> Optimizar(Guid id, OptimizarRutaRequest request, CancellationToken ct)
     {
         await sender.Send(
             new OptimizarRutaCommand(id, request.Calle, request.Zona, request.Ciudad, request.Referencia, request.Latitud, request.Longitud),
             ct);
 
-        return Ok();
+        return await RutaAsync(id, ct);
     }
 
     [HttpPost("{id}/iniciar")]
-    public async Task<IActionResult> Iniciar(Guid id, CancellationToken ct)
+    public async Task<ActionResult<RutaDetalleDto>> Iniciar(Guid id, CancellationToken ct)
     {
         await sender.Send(new IniciarRutaCommand(id), ct);
-        return Ok();
+        return await RutaAsync(id, ct);
     }
 
     [HttpPost("{id}/completar")]
     [Authorize(Roles = "admin")]
-    public async Task<IActionResult> Completar(Guid id, CancellationToken ct)
+    public async Task<ActionResult<RutaDetalleDto>> Completar(Guid id, CancellationToken ct)
     {
         await sender.Send(new CompletarRutaCommand(id), ct);
-        return Ok();
+        return await RutaAsync(id, ct);
     }
 
     [HttpPost("{id}/cancelar")]
     [Authorize(Roles = "admin")]
-    public async Task<IActionResult> Cancelar(Guid id, CancelarRutaRequest request, CancellationToken ct)
+    public async Task<ActionResult<RutaDetalleDto>> Cancelar(Guid id, CancelarRutaRequest request, CancellationToken ct)
     {
         await sender.Send(new CancelarRutaCommand(id, request.Motivo), ct);
-        return Ok();
+        return await RutaAsync(id, ct);
     }
 
     [HttpGet("{id}")]
@@ -81,6 +81,10 @@ public sealed class RutasController(ISender sender) : ControllerBase
         var html = await sender.Send(new GetMapaRutaQuery(id), ct);
         return Content(html, "text/html");
     }
+
+    // S27 (A5): every write answers the route as GET /api/rutas/{id} returns it.
+    private async Task<ActionResult<RutaDetalleDto>> RutaAsync(Guid rutaId, CancellationToken ct) =>
+        Ok(await sender.Send(new GetRutaByIdQuery(rutaId), ct));
 }
 
 public sealed record CrearRutaRequest(DateOnly Fecha, Guid RepartidorId, IReadOnlyCollection<Guid> PaqueteIds);

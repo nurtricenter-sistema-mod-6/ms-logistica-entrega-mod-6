@@ -59,7 +59,7 @@ public sealed class RutaOptimizadaTests
         };
         var crearResponse = await _client.PostAsJsonAsync("/api/rutas", crearBody);
         crearResponse.EnsureSuccessStatusCode();
-        var rutaId = await crearResponse.Content.ReadFromJsonAsync<Guid>();
+        var rutaId = await PrecondicionHelper.LeerIdAsync(crearResponse, "rutaId");
 
         // Limpiar eventos de la precondicion para afirmar solo el evento del optimizar (IT-07).
         _factory.Publisher.Clear();
@@ -127,7 +127,7 @@ public sealed class RutaOptimizadaTests
         };
         var crearResponse1 = await _client.PostAsJsonAsync("/api/rutas", crearBody1);
         crearResponse1.EnsureSuccessStatusCode();
-        var rutaId1 = await crearResponse1.Content.ReadFromJsonAsync<Guid>();
+        var rutaId1 = await PrecondicionHelper.LeerIdAsync(crearResponse1, "rutaId");
 
         var optimizarBody = new
         {

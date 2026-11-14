@@ -103,7 +103,7 @@ public sealed class CancelacionesTests : IClassFixture<LogisticaWebApplicationFa
         var response = await _client.PostAsJsonAsync("/api/rutas",
             new { Fecha = FechaEntrega.ToString("yyyy-MM-dd"), RepartidorId = repartidorId, PaqueteIds = paqueteIds });
         response.EnsureSuccessStatusCode();
-        return await response.Content.ReadFromJsonAsync<Guid>();
+        return await PrecondicionHelper.LeerIdAsync(response, "rutaId");
     }
 
     private async Task<string> EstadoPaqueteAsync(Guid paqueteId)

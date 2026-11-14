@@ -14,13 +14,14 @@ namespace Logistica.WebApi.Controllers;
 public sealed class RepartidoresController(ISender sender) : ControllerBase
 {
     [HttpPost]
-    public async Task<ActionResult<Guid>> Registrar(RegistrarRepartidorRequest request, CancellationToken ct)
+    public async Task<ActionResult<RepartidorDto>> Registrar(RegistrarRepartidorRequest request, CancellationToken ct)
     {
         var repartidorId = await sender.Send(
             new RegistrarRepartidorCommand(request.Nombre, request.Telefono, request.TipoVehiculo, request.Placa, request.CapacidadPaquetes),
             ct);
 
-        return Ok(repartidorId);
+        // S27 (A5): the create answers the repartidor as the read returns it.
+        return Ok(await sender.Send(new GetRepartidorByIdQuery(repartidorId), ct));
     }
 
     [HttpGet]

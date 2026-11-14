@@ -66,7 +66,7 @@ public sealed class AuditoriaTests : IClassFixture<LogisticaWebApplicationFactor
         // Act
         var crear = await _client.PostAsJsonAsync("/api/rutas",
             new { Fecha = FechaEntrega.ToString("yyyy-MM-dd"), RepartidorId = repartidorId, PaqueteIds = new[] { paqueteId } });
-        var rutaId = await crear.Content.ReadFromJsonAsync<Guid>();
+        var rutaId = await PrecondicionHelper.LeerIdAsync(crear, "rutaId");
 
         // Assert
         var ruta = await _client.GetFromJsonAsync<RutaConFechas>($"/api/rutas/{rutaId}", JsonOpts);

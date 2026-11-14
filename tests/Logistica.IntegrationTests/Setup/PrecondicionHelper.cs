@@ -14,6 +14,11 @@ namespace Logistica.IntegrationTests.Setup;
 /// </summary>
 public static class PrecondicionHelper
 {
+    // S27 (A5): a create answers the resource as its GET returns it, not a bare id; the tests read
+    // the id from the body.
+    public static async Task<Guid> LeerIdAsync(HttpResponseMessage response, string propiedad) =>
+        (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty(propiedad).GetGuid();
+
     // Payload tal como viaja por RabbitMQ: camelCase (SISTEMA.md §12.11).
     private static readonly JsonSerializerOptions EventoOpts = new(JsonSerializerDefaults.Web);
 
@@ -38,7 +43,7 @@ public static class PrecondicionHelper
         var response = await client.PostAsJsonAsync("/api/repartidores", body);
         response.EnsureSuccessStatusCode();
 
-        return await response.Content.ReadFromJsonAsync<Guid>();
+        return await LeerIdAsync(response, "repartidorId");
     }
 
     /// <summary>
@@ -119,7 +124,7 @@ public static class PrecondicionHelper
         };
         var crearResponse = await client.PostAsJsonAsync("/api/rutas", crearBody);
         crearResponse.EnsureSuccessStatusCode();
-        var rutaId = await crearResponse.Content.ReadFromJsonAsync<Guid>();
+        var rutaId = await LeerIdAsync(crearResponse, "rutaId");
 
         // Optimizar (origen: deposito central)
         var optimizarBody = new

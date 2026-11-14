@@ -1,4 +1,5 @@
 ﻿using Logistica.Application.Rutas.ConfirmarEntrega;
+using Logistica.Application.Rutas.Queries;
 using Logistica.Application.Rutas.ReportarIncidencia;
 using Logistica.Domain.Shared;
 using MediatR;
@@ -19,7 +20,7 @@ public sealed class ParadasController(ISender sender) : ControllerBase
 {
     [HttpPost("confirmar")]
     [Consumes("multipart/form-data")]
-    public async Task<IActionResult> Confirmar(Guid rutaId, Guid paradaId, [FromForm] ConfirmarEntregaRequest request, CancellationToken ct)
+    public async Task<ActionResult<RutaDetalleDto>> Confirmar(Guid rutaId, Guid paradaId, [FromForm] ConfirmarEntregaRequest request, CancellationToken ct)
     {
         await sender.Send(
             new ConfirmarEntregaCommand(
@@ -33,12 +34,13 @@ public sealed class ParadasController(ISender sender) : ControllerBase
                 request.Longitud),
             ct);
 
-        return Ok();
+        // S27 (A5): the write answers the route as GET /api/rutas/{id} returns it.
+        return Ok(await sender.Send(new GetRutaByIdQuery(rutaId), ct));
     }
 
     [HttpPost("incidencia")]
     [Consumes("multipart/form-data")]
-    public async Task<IActionResult> ReportarIncidencia(Guid rutaId, Guid paradaId, [FromForm] ReportarIncidenciaRequest request, CancellationToken ct)
+    public async Task<ActionResult<RutaDetalleDto>> ReportarIncidencia(Guid rutaId, Guid paradaId, [FromForm] ReportarIncidenciaRequest request, CancellationToken ct)
     {
         await sender.Send(
             new ReportarIncidenciaCommand(
@@ -50,7 +52,8 @@ public sealed class ParadasController(ISender sender) : ControllerBase
                 request.Archivo?.FileName),
             ct);
 
-        return Ok();
+        // S27 (A5): the write answers the route as GET /api/rutas/{id} returns it.
+        return Ok(await sender.Send(new GetRutaByIdQuery(rutaId), ct));
     }
 }
 
