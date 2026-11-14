@@ -28,7 +28,7 @@ public class CrearRutaCommandHandlerTests
 
         // Act
         var excepcion = await Assert.ThrowsAsync<DomainException>(() =>
-            handler.Handle(command, CancellationToken.None)); // busqueda de raiz -> 404
+            handler.Handle(command, CancellationToken.None)); // busqueda de raiz -> 400 (S27)
 
         // Assert
         Assert.Equal("REPARTIDOR_NO_ENCONTRADO", excepcion.Error.Code);

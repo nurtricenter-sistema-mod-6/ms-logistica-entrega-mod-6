@@ -267,13 +267,13 @@ public sealed class EvidenciasTests : IClassFixture<LogisticaWebApplicationFacto
     }
 
     [Fact]
-    public async Task Get_evidencia_inexistente_devuelve_404_EVIDENCIA_NO_ENCONTRADA()
+    public async Task Get_evidencia_inexistente_devuelve_400_EVIDENCIA_NO_ENCONTRADA()
     {
         // Act
         var response = await _admin.GetAsync("/evidencias/c0000000-0000-4000-8000-0000000000ff");
 
-        // Assert
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        // Assert: S27 decision (a), 404 is only for a path that does not exist
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal("EVIDENCIA_NO_ENCONTRADA", await CodigoAsync(response));
     }
 

@@ -32,7 +32,7 @@ public class ReportarIncidenciaHandlerTests
 
         // Act
         var excepcion = await Assert.ThrowsAsync<DomainException>(() =>
-            handler.Handle(command, CancellationToken.None)); // busqueda de raiz -> 404
+            handler.Handle(command, CancellationToken.None)); // busqueda de raiz -> 400 (S27)
 
         // Assert
         Assert.Equal("RUTA_NO_ENCONTRADA", excepcion.Error.Code);

@@ -97,13 +97,39 @@ public sealed class ErroresTests : IClassFixture<LogisticaWebApplicationFactory>
     }
 
     [Fact]
-    public async Task Get_ruta_inexistente_devuelve_404_RUTA_NO_ENCONTRADA()
+    public async Task Get_ruta_inexistente_devuelve_400_RUTA_NO_ENCONTRADA()
     {
         // Act
         var response = await _client.GetAsync($"/api/rutas/{Guid.Parse("d0000000-0000-4000-8000-000000000001")}");
 
+        // Assert: S27 decision (a), a well-formed id that does not exist is 400 with the entity code
+        await AfirmarAsync(response, HttpStatusCode.BadRequest, "RUTA_NO_ENCONTRADA");
+    }
+
+    [Fact]
+    public async Task Post_con_tipo_de_contenido_no_soportado_devuelve_415_TIPO_DE_CONTENIDO_NO_SOPORTADO()
+    {
+        // Act
+        var response = await _client.PostAsync("/api/repartidores",
+            new StringContent("nombre=Ana", Encoding.UTF8, "text/plain"));
+
         // Assert
-        await AfirmarAsync(response, HttpStatusCode.NotFound, "RUTA_NO_ENCONTRADA");
+        await AfirmarAsync(response, HttpStatusCode.UnsupportedMediaType, "TIPO_DE_CONTENIDO_NO_SOPORTADO",
+            "El tipo de contenido de la solicitud no está soportado.");
+    }
+
+    [Fact]
+    public async Task Get_sin_token_devuelve_401_NO_AUTENTICADO_con_el_mensaje_comun()
+    {
+        // Arrange
+        _client.DefaultRequestHeaders.Authorization = null;
+
+        // Act
+        var response = await _client.GetAsync("/api/repartidores");
+
+        // Assert
+        await AfirmarAsync(response, HttpStatusCode.Unauthorized, "NO_AUTENTICADO",
+            "Se requiere un token válido emitido por el API Gateway.");
     }
 
     [Fact]
@@ -118,14 +144,19 @@ public sealed class ErroresTests : IClassFixture<LogisticaWebApplicationFactory>
             new StringContent("{}", Encoding.UTF8, "application/json"));
 
         // Assert
-        await AfirmarAsync(response, HttpStatusCode.Forbidden, "ACCESO_DENEGADO");
+        await AfirmarAsync(response, HttpStatusCode.Forbidden, "ACCESO_DENEGADO",
+            "No tiene permiso para realizar esta operación.");
     }
 
-    private static async Task AfirmarAsync(HttpResponseMessage response, HttpStatusCode esperado, string codigo)
+    private static async Task AfirmarAsync(HttpResponseMessage response, HttpStatusCode esperado, string codigo,
+        string? mensaje = null)
     {
         Assert.Equal(esperado, response.StatusCode);
         var cuerpo = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement;
         Assert.Equal(codigo, cuerpo.GetProperty("codigo").GetString());
-        Assert.False(string.IsNullOrWhiteSpace(cuerpo.GetProperty("mensaje").GetString()));
+        if (mensaje is null)
+            Assert.False(string.IsNullOrWhiteSpace(cuerpo.GetProperty("mensaje").GetString()));
+        else
+            Assert.Equal(mensaje, cuerpo.GetProperty("mensaje").GetString());
     }
 }

@@ -174,7 +174,7 @@ public sealed class RutaOptimizadaTests
     // ---------------------------------------------------------------------------
 
     [Fact]
-    public async Task CrearRuta_con_repartidor_inexistente_devuelve_404_REPARTIDOR_NO_ENCONTRADO_y_paquete_sigue_POR_ASIGNAR()
+    public async Task CrearRuta_con_repartidor_inexistente_devuelve_400_REPARTIDOR_NO_ENCONTRADO_y_paquete_sigue_POR_ASIGNAR()
     {
         // Arrange — paquete existente, repartidorId que no existe en la base
         var paqueteId             = await PrecondicionHelper.CrearPaqueteAsync(_factory, FechaEntrega);
@@ -189,8 +189,8 @@ public sealed class RutaOptimizadaTests
         };
         var crearResponse = await _client.PostAsJsonAsync("/api/rutas", crearBody);
 
-        // Assert — HTTP 404 (IT-05, IT-06: ErrorType.NotFound -> 404)
-        Assert.Equal(HttpStatusCode.NotFound, crearResponse.StatusCode);
+        // Assert — HTTP 400 (IT-05, IT-06; S27 decision (a): ErrorType.NotFound -> 400)
+        Assert.Equal(HttpStatusCode.BadRequest, crearResponse.StatusCode);
 
         // Assert — codigo exacto del catalogo (IT-06): RepartidorErrors.NoEncontrado()
         var errorJson = await crearResponse.Content.ReadAsStringAsync();

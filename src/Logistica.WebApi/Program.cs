@@ -56,24 +56,26 @@ builder.Services
             NameClaimType = "name",
             ClockSkew = TimeSpan.FromSeconds(30),
         };
-        // §11.9 (S19): 401 and 403 also answer {codigo, mensaje}.
+        // §11.9 (S19, S27): 401 and 403 also answer {codigo, mensaje} with the common catalog.
         options.Events = new JwtBearerEvents
         {
             OnChallenge = async context =>
             {
                 context.HandleResponse();
-                await RespuestasDeError.EscribirAsync(context.Response, StatusCodes.Status401Unauthorized,
-                    "NO_AUTENTICADO", "Se requiere un token valido emitido por el API Gateway");
+                await RespuestasDeError.EscribirAsync(context.Response, ErroresGenericos.NoAutenticado);
             },
-            OnForbidden = context => RespuestasDeError.EscribirAsync(context.Response, StatusCodes.Status403Forbidden,
-                "ACCESO_DENEGADO", "El rol del usuario no permite esta operacion"),
+            OnForbidden = context => RespuestasDeError.EscribirAsync(context.Response, ErroresGenericos.AccesoDenegado),
         };
     });
 
 // §11.9 (S19, S27): a body, query or route value that does not bind answers 400 {codigo, mensaje}.
 // A malformed route or query id is ID_INVALIDO (T31: no :guid constraints, so it is never a 404);
 // a body field is SOLICITUD_INVALIDA.
+// SuppressMapClientErrors: the framework 4xx without a body (415) are written by
+// UseStatusCodePages with the common catalog, not as a ProblemDetails.
 builder.Services.Configure<Microsoft.AspNetCore.Mvc.ApiBehaviorOptions>(options =>
+{
+    options.SuppressMapClientErrors = true;
     options.InvalidModelStateResponseFactory = context =>
     {
         var claves = context.ModelState.Where(e => e.Value?.Errors.Count > 0).Select(e => e.Key).ToList();
@@ -88,7 +90,8 @@ builder.Services.Configure<Microsoft.AspNetCore.Mvc.ApiBehaviorOptions>(options 
         return RespuestasDeError.ComoResultado(string.IsNullOrEmpty(campo)
             ? ErroresGenericos.SolicitudInvalida
             : ErroresGenericos.CampoInvalido(campo));
-    });
+    };
+});
 builder.Services.AddAuthorization();
 
 // Service Discovery: se registra en Consul con health check a GET /health.
@@ -115,19 +118,13 @@ if (app.Environment.IsDevelopment() || app.Configuration.GetValue("Database:Migr
 // §11.9 (S19): first in the pipeline, so every failure below it answers {codigo, mensaje}.
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 
-// §11.9 (S19): an error produced by the framework without a body (unmatched route, method not
-// allowed) also answers {codigo, mensaje}.
-app.UseStatusCodePages(async context =>
+// §11.9 (S19, S27): an error produced by the framework without a body (path that does not
+// exist, method not allowed, content type) also answers {codigo, mensaje} from the catalog.
+app.UseStatusCodePages(context =>
 {
     var response = context.HttpContext.Response;
-    var (codigo, mensaje) = response.StatusCode switch
-    {
-        StatusCodes.Status404NotFound => ("RECURSO_NO_ENCONTRADO", "El recurso solicitado no existe"),
-        StatusCodes.Status405MethodNotAllowed => ("METODO_NO_PERMITIDO", "El metodo HTTP no esta permitido en este recurso"),
-        StatusCodes.Status415UnsupportedMediaType => ("SOLICITUD_INVALIDA", "El tipo de contenido de la solicitud no es valido"),
-        _ => ("SOLICITUD_INVALIDA", "La solicitud no es valida"),
-    };
-    await RespuestasDeError.EscribirAsync(response, response.StatusCode, codigo, mensaje);
+    var error = ErroresGenericos.PorStatus(response.StatusCode);
+    return RespuestasDeError.EscribirAsync(response, response.StatusCode, error.Codigo, error.Mensaje);
 });
 
 app.UseHttpsRedirection();
