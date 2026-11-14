@@ -10,7 +10,7 @@ public sealed record PaqueteId
 
     public static PaqueteId From(Guid value)
     {
-        TypedIdValidator.Validar(value);
+        TypedIdValidator.Validar(value, "paqueteId");
         return new PaqueteId(value);
     }
 }

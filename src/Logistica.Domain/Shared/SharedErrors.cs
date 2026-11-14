@@ -4,6 +4,8 @@ namespace Logistica.Domain.Shared;
 
 public static class SharedErrors
 {
-    public static Error IdVacio() =>
-        new("ID_VACIO", "El identificador no puede estar vacio", ErrorType.Validation);
+    // S27 (REGLAS-MINIMAS D2.1): an empty id is the generic ID_INVALIDO case, with the field
+    // name in camelCase, the same code and message a malformed id gets in the route.
+    public static Error IdInvalido(string campo) =>
+        new("ID_INVALIDO", $"El identificador '{campo}' no tiene un formato válido.", ErrorType.Validation);
 }

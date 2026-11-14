@@ -97,16 +97,19 @@ public class TypedIdTests
 
     [Theory]
     [MemberData(nameof(TiposDeId))]
-    public void From_con_Guid_Empty_lanza_ID_VACIO(DescriptorTypedId id)
+    public void From_con_Guid_Empty_lanza_ID_INVALIDO_con_el_nombre_del_campo(DescriptorTypedId id)
     {
-        // Arrange
+        // Arrange: S27 (REGLAS-MINIMAS D2.1), an empty id is the generic ID_INVALIDO case,
+        // with the field name in camelCase (RutaId => rutaId)
         var guidVacio = Guid.Empty;
+        var campo = char.ToLowerInvariant(id.Nombre[0]) + id.Nombre[1..];
 
         // Act
         var excepcion = Assert.Throws<DomainException>(() => id.Desde(guidVacio));
 
         // Assert
-        Assert.Equal("ID_VACIO", excepcion.Error.Code);
+        Assert.Equal("ID_INVALIDO", excepcion.Error.Code);
+        Assert.Equal($"El identificador '{campo}' no tiene un formato válido.", excepcion.Error.Description);
         Assert.Equal(ErrorType.Validation, excepcion.Error.Type);
     }
 

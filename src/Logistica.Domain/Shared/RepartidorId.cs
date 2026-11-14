@@ -10,7 +10,7 @@ public sealed record RepartidorId
 
     public static RepartidorId From(Guid value)
     {
-        TypedIdValidator.Validar(value);
+        TypedIdValidator.Validar(value, "repartidorId");
         return new RepartidorId(value);
     }
 }

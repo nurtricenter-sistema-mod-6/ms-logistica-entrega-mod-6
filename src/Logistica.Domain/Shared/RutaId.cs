@@ -10,7 +10,7 @@ public sealed record RutaId
 
     public static RutaId From(Guid value)
     {
-        TypedIdValidator.Validar(value);
+        TypedIdValidator.Validar(value, "rutaId");
         return new RutaId(value);
     }
 }

@@ -10,7 +10,7 @@ public sealed record PacienteId
 
     public static PacienteId From(Guid value)
     {
-        TypedIdValidator.Validar(value);
+        TypedIdValidator.Validar(value, "pacienteId");
         return new PacienteId(value);
     }
 }

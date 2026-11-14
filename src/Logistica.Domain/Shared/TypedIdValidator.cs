@@ -4,9 +4,9 @@ namespace Logistica.Domain.Shared;
 
 internal static class TypedIdValidator
 {
-    public static void Validar(Guid value)
+    public static void Validar(Guid value, string campo)
     {
         if (value == Guid.Empty)
-            throw new DomainException(SharedErrors.IdVacio());
+            throw new DomainException(SharedErrors.IdInvalido(campo));
     }
 }

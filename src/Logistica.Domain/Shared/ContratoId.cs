@@ -10,7 +10,7 @@ public sealed record ContratoId
 
     public static ContratoId From(Guid value)
     {
-        TypedIdValidator.Validar(value);
+        TypedIdValidator.Validar(value, "contratoId");
         return new ContratoId(value);
     }
 }

@@ -10,7 +10,7 @@ public sealed record ParadaId
 
     public static ParadaId From(Guid value)
     {
-        TypedIdValidator.Validar(value);
+        TypedIdValidator.Validar(value, "paradaId");
         return new ParadaId(value);
     }
 }
