@@ -7,7 +7,7 @@ paths:
 
 Genéricas para los seis microservicios de NUR-TRICENTER. No nombran pares, eventos,
 Value Objects ni códigos de error de ningún microservicio en particular: esos datos se
-leen en tiempo de ejecución de `docs/SISTEMA.md` §13.5/§9 y `docs/DESIGN.md` §15.5 del
+leen en tiempo de ejecución del catálogo `../../ESTADO-IMPLEMENTACION.md` §5 (forma de los eventos, G1), de `docs/SISTEMA.md` §13.5 y de `docs/DESIGN.md` §15.5 del
 repositorio donde se esté trabajando. Cada regla tiene un ID estable (`CT-xx`) que no se
 renumera.
 

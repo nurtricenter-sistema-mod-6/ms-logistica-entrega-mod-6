@@ -25,8 +25,8 @@ trabajando.
    pares no bloqueados sí se generan.
 4. Ubica el traductor/handler/endpoint real del par con
    `mcp__codegraph__codegraph_explore` si está disponible; si no, `Grep`/`Glob`.
-5. Lee el código real y lo que le corresponde en `docs/SISTEMA.md` §9 (forma exacta del
-   evento, campos opcionales incluidos) y §13.5 (a qué par pertenece).
+5. Lee el código real y lo que le corresponde en el catálogo `../../ESTADO-IMPLEMENTACION.md` §5 (forma exacta del
+   evento, campos opcionales incluidos; G1) y en `docs/SISTEMA.md` §13.5 (a qué par pertenece).
 6. **Antes de escribir ningún test**, presenta una tabla: interacción → regla `CT-xx` →
    campos con matcher → caso opcional cubierto.
 7. Escribe la clase de test en la ubicación que declare `.claude/rules/contract-tests.md`

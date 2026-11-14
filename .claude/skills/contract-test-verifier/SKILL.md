@@ -2,7 +2,7 @@
 name: contract-test-verifier
 description: >
   Verifica que los contract tests generados cumplan
-  .claude/rules/contract-tests.md y docs/SISTEMA.md §9/§13.5, sin modificar
+  .claude/rules/contract-tests.md, el catálogo ESTADO-IMPLEMENTACION.md §5 y docs/SISTEMA.md §13.5, sin modificar
   nada. Usar tras generar o corregir contract tests, antes de darlos por
   buenos.
 ---
@@ -17,8 +17,8 @@ particular. Todo dato específico se contrasta en tiempo de ejecución contra
 
 1. Recibe la lista de archivos a revisar y el par del MAPA al que corresponden.
 2. Aplica cada fila de `checklist.md` (en esta misma carpeta) a cada archivo.
-3. Contrasta cada matcher afirmado contra `docs/SISTEMA.md` §9 (forma exacta del
-   evento) y §13.5 (a qué par pertenece) — **nunca** contra el código de `src/`.
+3. Contrasta cada matcher afirmado contra el catálogo `../../ESTADO-IMPLEMENTACION.md` §5 (forma exacta del
+   evento; G1) y §13.5 (a qué par pertenece) — **nunca** contra el código de `src/`.
 4. Comprueba que los campos opcionales del evento cubran ambos casos (presente y
    `null`), según la columna correspondiente del MAPA (CT-06).
 5. Si el par usa el shim de CT-02, comprueba que el shim invoque el traductor real (no

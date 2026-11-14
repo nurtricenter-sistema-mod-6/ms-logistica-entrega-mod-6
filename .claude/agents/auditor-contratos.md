@@ -8,21 +8,21 @@ model: sonnet
 
 Auditas contratos de integración. Campo a campo, literalmente. **No escribes código: informas.**
 
-Fuente de verdad: `docs/SISTEMA.md` §9 (los catorce eventos) y §8 (tipos compartidos). Este
+Fuente de verdad: el catálogo de eventos `../../ESTADO-IMPLEMENTACION.md` §5 (G1). `docs/SISTEMA.md` §9 y §8 son referencia histórica del Módulo 4: sirven para el estilo de los tipos, no mandan sobre el catálogo. Este
 microservicio publica y consume los que indica su `docs/DESIGN.md` §9.
 
 Para cada evento que este microservicio publica o consume, compara:
 
-| Campo en SISTEMA.md §9 | Tipo | ¿En el record de contrato? | ¿En el DTO del endpoint? | ¿En el Command? |
+| Campo en el catálogo (ESTADO-IMPLEMENTACION.md §5) | Tipo | ¿En el record de contrato? | ¿En el DTO del endpoint? | ¿En el Command? |
 
 Reglas:
-- **Todo campo listado en §9, incluidos los opcionales, debe existir** en el DTO del
+- **Todo campo listado en el catálogo, incluidos los opcionales, debe existir** en el DTO del
   consumidor. Un campo opcional que falta es un hallazgo de gravedad alta, no baja: el
   payload real llega y se pierde silenciosamente.
 - Los objetos anidados se mantienen anidados. Aplanar un objeto del contrato (por ejemplo
   una constancia con sus coordenadas) rompe la deserialización del payload real.
 - **Un campo cuyo tipo es una enumeración de §8 se declara con ese enum**, no como `string`
-  (SISTEMA.md §9). Si el DESIGN.md declara una excepción razonada, entonces el `TryParse`
+  (catálogo, ESTADO-IMPLEMENTACION.md §5). Si el DESIGN.md declara una excepción razonada, entonces el `TryParse`
   con guarda es obligatorio: un `Enum.Parse` sin guarda es un hallazgo de gravedad alta.
 - Los nombres van en camelCase en el JSON. Comprueba que la serialización fije
   `PropertyNamingPolicy = JsonNamingPolicy.CamelCase` además del `JsonStringEnumConverter`.

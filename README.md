@@ -383,7 +383,7 @@ de mensajería todavía — es un punto de corte deliberado, §10 del maestro).
 | `EntregaConfirmada` | BC6 → BC1 | confirmar una entrega |
 | `IncidenciaEntregaRegistrada` | BC6 → BC1, BC4 | reportar una incidencia |
 
-**Los tres payloads salientes son los de `docs/SISTEMA.md` §9.12, §9.13 y §9.14, campo por
+**Los tres payloads salientes son los del catálogo `../../ESTADO-IMPLEMENTACION.md` §5 (G1; nacieron de `docs/SISTEMA.md` §9.12, §9.13 y §9.14, hoy referencia histórica), campo por
 campo, sin aplanar.** `EntregaConfirmada` lleva la constancia como objeto **anidado**, con
 `coordenadasConfirmacion` presente en el contrato aunque su valor sea `null`.
 `IncidenciaEntregaRegistrada` lleva `urlFoto`: son **diez** campos, no nueve. Cada uno de los
