@@ -52,10 +52,45 @@ public sealed class ErroresTests : IClassFixture<LogisticaWebApplicationFactory>
     }
 
     [Fact]
-    public async Task Get_ruta_con_id_que_no_es_guid_devuelve_404_RECURSO_NO_ENCONTRADO()
+    public async Task Get_ruta_con_id_que_no_es_guid_devuelve_400_ID_INVALIDO()
     {
         // Act
         var response = await _client.GetAsync("/api/rutas/no-es-guid");
+
+        // Assert: S27 (T31), 404 is only for a path that does not exist
+        await AfirmarAsync(response, HttpStatusCode.BadRequest, "ID_INVALIDO");
+    }
+
+    [Fact]
+    public async Task Post_accion_de_ruta_con_id_que_no_es_guid_devuelve_400_ID_INVALIDO()
+    {
+        // Act
+        var response = await _client.PostAsync("/api/rutas/no-es-guid/iniciar", null);
+
+        // Assert
+        await AfirmarAsync(response, HttpStatusCode.BadRequest, "ID_INVALIDO");
+    }
+
+    [Fact]
+    public async Task Post_parada_con_id_que_no_es_guid_devuelve_400_ID_INVALIDO()
+    {
+        // Arrange
+        using var form = new MultipartFormDataContent();
+        form.Add(new StringContent("FIRMA"), "Tipo");
+        form.Add(new StringContent("Receptor"), "ReceptorNombre");
+
+        // Act
+        var response = await _client.PostAsync($"/api/rutas/{Guid.NewGuid()}/paradas/no-es-guid/confirmar", form);
+
+        // Assert
+        await AfirmarAsync(response, HttpStatusCode.BadRequest, "ID_INVALIDO");
+    }
+
+    [Fact]
+    public async Task Path_inexistente_sigue_devolviendo_404_RECURSO_NO_ENCONTRADO()
+    {
+        // Act
+        var response = await _client.GetAsync("/api/no-existe");
 
         // Assert
         await AfirmarAsync(response, HttpStatusCode.NotFound, "RECURSO_NO_ENCONTRADO");

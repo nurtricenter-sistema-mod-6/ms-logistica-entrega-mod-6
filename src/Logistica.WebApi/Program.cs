@@ -70,18 +70,24 @@ builder.Services
         };
     });
 
-// §11.9 (S19): a body or route value that does not bind answers 400 {codigo, mensaje}.
+// §11.9 (S19, S27): a body, query or route value that does not bind answers 400 {codigo, mensaje}.
+// A malformed route or query id is ID_INVALIDO (T31: no :guid constraints, so it is never a 404);
+// a body field is SOLICITUD_INVALIDA.
 builder.Services.Configure<Microsoft.AspNetCore.Mvc.ApiBehaviorOptions>(options =>
     options.InvalidModelStateResponseFactory = context =>
     {
-        var detalle = context.ModelState
-            .Where(e => e.Value?.Errors.Count > 0)
-            .Select(e => e.Key)
-            .FirstOrDefault();
-        var mensaje = string.IsNullOrEmpty(detalle)
-            ? "La solicitud no es valida"
-            : $"El campo '{detalle}' no tiene un valor valido";
-        return new Microsoft.AspNetCore.Mvc.BadRequestObjectResult(new { codigo = "SOLICITUD_INVALIDA", mensaje });
+        var claves = context.ModelState.Where(e => e.Value?.Errors.Count > 0).Select(e => e.Key).ToList();
+        var idMalFormado = claves.FirstOrDefault(clave => context.ActionDescriptor.Parameters
+            .Any(p => p.Name == clave && (p.ParameterType == typeof(Guid) || p.ParameterType == typeof(Guid?))));
+        if (idMalFormado is not null)
+            return RespuestasDeError.ComoResultado(ErroresGenericos.IdInvalido(idMalFormado));
+
+        // The JSON reader reports the field as "$.campo"; it is preferred over the parameter key.
+        var campo = claves.FirstOrDefault(c => c.StartsWith("$.", StringComparison.Ordinal))?[2..]
+            ?? claves.FirstOrDefault(c => c != "$" && !c.StartsWith('$'));
+        return RespuestasDeError.ComoResultado(string.IsNullOrEmpty(campo)
+            ? ErroresGenericos.SolicitudInvalida
+            : ErroresGenericos.CampoInvalido(campo));
     });
 builder.Services.AddAuthorization();
 

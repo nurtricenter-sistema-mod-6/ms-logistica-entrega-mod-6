@@ -27,7 +27,7 @@ public sealed class RutasController(ISender sender) : ControllerBase
         return Ok(rutaId);
     }
 
-    [HttpPost("{id:guid}/optimizar")]
+    [HttpPost("{id}/optimizar")]
     [Authorize(Roles = "admin")]
     public async Task<IActionResult> Optimizar(Guid id, OptimizarRutaRequest request, CancellationToken ct)
     {
@@ -38,14 +38,14 @@ public sealed class RutasController(ISender sender) : ControllerBase
         return Ok();
     }
 
-    [HttpPost("{id:guid}/iniciar")]
+    [HttpPost("{id}/iniciar")]
     public async Task<IActionResult> Iniciar(Guid id, CancellationToken ct)
     {
         await sender.Send(new IniciarRutaCommand(id), ct);
         return Ok();
     }
 
-    [HttpPost("{id:guid}/completar")]
+    [HttpPost("{id}/completar")]
     [Authorize(Roles = "admin")]
     public async Task<IActionResult> Completar(Guid id, CancellationToken ct)
     {
@@ -53,7 +53,7 @@ public sealed class RutasController(ISender sender) : ControllerBase
         return Ok();
     }
 
-    [HttpPost("{id:guid}/cancelar")]
+    [HttpPost("{id}/cancelar")]
     [Authorize(Roles = "admin")]
     public async Task<IActionResult> Cancelar(Guid id, CancelarRutaRequest request, CancellationToken ct)
     {
@@ -61,7 +61,7 @@ public sealed class RutasController(ISender sender) : ControllerBase
         return Ok();
     }
 
-    [HttpGet("{id:guid}")]
+    [HttpGet("{id}")]
     public async Task<ActionResult<RutaDetalleDto>> ObtenerPorId(Guid id, CancellationToken ct)
     {
         var ruta = await sender.Send(new GetRutaByIdQuery(id), ct);
@@ -75,7 +75,7 @@ public sealed class RutasController(ISender sender) : ControllerBase
         return Ok(ruta);
     }
 
-    [HttpGet("{id:guid}/mapa")]
+    [HttpGet("{id}/mapa")]
     public async Task<IActionResult> Mapa(Guid id, CancellationToken ct)
     {
         var html = await sender.Send(new GetMapaRutaQuery(id), ct);

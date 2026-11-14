@@ -14,7 +14,7 @@ namespace Logistica.WebApi.Controllers;
 [ApiController]
 // HU-40/HU-41: el repartidor registra la constancia o la incidencia.
 [Authorize(Roles = "admin,repartidor")]
-[Route("api/rutas/{rutaId:guid}/paradas/{paradaId:guid}")]
+[Route("api/rutas/{rutaId}/paradas/{paradaId}")]
 public sealed class ParadasController(ISender sender) : ControllerBase
 {
     [HttpPost("confirmar")]
