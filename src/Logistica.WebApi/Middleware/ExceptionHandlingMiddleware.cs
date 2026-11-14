@@ -9,7 +9,7 @@ namespace Logistica.WebApi.Middleware;
 // §11.9 DESIGN.md (REGLAS-MINIMAS D2, plan de adecuacion S19): the only place where an exception
 // becomes an HTTP error. No client input produces a 500; every error answers {codigo, mensaje}.
 // - DomainException: its ErrorType decides the status.
-// - AccesoDenegadoException: 403 (resource of someone else).
+// - AccesoDenegadoException: 403 ACCESO_DENEGADO (resource of someone else; S26, T31).
 // - ArgumentException: 400 (INC-S2, Joseco's Entity(Guid.Empty)).
 // - DbUpdateException: race against a unique index or FK -> 409; text/number out of range -> 400.
 // - Database unreachable: 503 SERVICIO_NO_DISPONIBLE, the client may retry.
@@ -27,10 +27,11 @@ public sealed class ExceptionHandlingMiddleware(RequestDelegate next, ILogger<Ex
             logger.LogWarning(ex, "DomainException {Codigo}: {Mensaje}", ex.Error.Code, ex.Error.Description);
             await EscribirAsync(context, MapearHttpStatus(ex.Error.Type), ex.Error.Code, ex.Error.Description);
         }
-        catch (AccesoDenegadoException ex)
+        catch (AccesoDenegadoException)
         {
-            logger.LogWarning("Acceso denegado {Codigo} en {Ruta}", ex.Error.Code, context.Request.Path);
-            await EscribirAsync(context, StatusCodes.Status403Forbidden, ex.Error.Code, ex.Error.Description);
+            logger.LogWarning("Acceso denegado a un recurso ajeno en {Ruta}", context.Request.Path);
+            var error = ErroresGenericos.AccesoDenegado;
+            await EscribirAsync(context, error.Status, error.Codigo, error.Mensaje);
         }
         catch (ArgumentException ex)
         {

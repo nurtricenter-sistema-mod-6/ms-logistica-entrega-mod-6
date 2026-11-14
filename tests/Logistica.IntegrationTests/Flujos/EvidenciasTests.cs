@@ -196,7 +196,7 @@ public sealed class EvidenciasTests : IClassFixture<LogisticaWebApplicationFacto
     }
 
     [Fact]
-    public async Task Get_evidencia_de_otro_paciente_devuelve_403_EVIDENCIA_ACCESO_DENEGADO()
+    public async Task Get_evidencia_de_otro_paciente_devuelve_403_ACCESO_DENEGADO()
     {
         // Arrange
         var (_, url) = await ConfirmarConEvidenciaAsync();
@@ -207,11 +207,11 @@ public sealed class EvidenciasTests : IClassFixture<LogisticaWebApplicationFacto
 
         // Assert
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-        Assert.Equal("EVIDENCIA_ACCESO_DENEGADO", await CodigoAsync(response));
+        Assert.Equal("ACCESO_DENEGADO", await CodigoAsync(response)); // S26, T31: one 403 code in every service
     }
 
     [Fact]
-    public async Task Get_evidencia_inexistente_con_token_de_paciente_devuelve_403_EVIDENCIA_ACCESO_DENEGADO()
+    public async Task Get_evidencia_inexistente_con_token_de_paciente_devuelve_403_ACCESO_DENEGADO()
     {
         // Ownership is checked before existence: a patient cannot probe which evidences exist.
 
@@ -221,7 +221,7 @@ public sealed class EvidenciasTests : IClassFixture<LogisticaWebApplicationFacto
 
         // Assert
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-        Assert.Equal("EVIDENCIA_ACCESO_DENEGADO", await CodigoAsync(response));
+        Assert.Equal("ACCESO_DENEGADO", await CodigoAsync(response)); // S26, T31: one 403 code in every service
     }
 
     [Fact]
@@ -235,7 +235,7 @@ public sealed class EvidenciasTests : IClassFixture<LogisticaWebApplicationFacto
 
         // Assert
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-        Assert.Equal("EVIDENCIA_ACCESO_DENEGADO", await CodigoAsync(response));
+        Assert.Equal("ACCESO_DENEGADO", await CodigoAsync(response)); // S26, T31: one 403 code in every service
     }
 
     [Fact]

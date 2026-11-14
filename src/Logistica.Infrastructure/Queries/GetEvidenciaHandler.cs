@@ -29,7 +29,7 @@ internal sealed class GetEvidenciaHandler(LogisticaDbContext context)
         // Ownership is checked before existence, so a patient cannot probe which evidences exist.
         if (request.SoloPropias
             && (request.PacienteIdSolicitante is not { } pacienteId || meta is null || meta.PacienteId.Value != pacienteId))
-            throw new AccesoDenegadoException(RutaErrors.EvidenciaAccesoDenegado());
+            throw new AccesoDenegadoException();
 
         if (meta is null)
             throw new DomainException(RutaErrors.EvidenciaNoEncontrada());

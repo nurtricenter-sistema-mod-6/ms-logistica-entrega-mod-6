@@ -64,10 +64,6 @@ public static class RutaErrors
     public static Error EvidenciaNoEncontrada() =>
         new("EVIDENCIA_NO_ENCONTRADA", "No se encontro la evidencia solicitada", ErrorType.NotFound); // §11.7 — lanzado desde GetEvidenciaHandler, Infrastructure/Queries
 
-    // §11.7: travels inside AccesoDenegadoException, which the middleware answers with 403.
-    public static Error EvidenciaAccesoDenegado() =>
-        new("EVIDENCIA_ACCESO_DENEGADO", "La evidencia no pertenece a una entrega del paciente", ErrorType.Failure);
-
     public static Error EvidenciaExtensionNoPermitida() =>
         new("EVIDENCIA_EXTENSION_NO_PERMITIDA", "La extension del archivo de evidencia no esta permitida", ErrorType.Validation); // D-09 (§19.2) — INC-1, Opcion A: lanzado desde Application
 
