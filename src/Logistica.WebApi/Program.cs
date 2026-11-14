@@ -6,10 +6,12 @@ using Logistica.Application.PaquetesRecibidos;
 using Logistica.Infrastructure;
 using Logistica.Infrastructure.Persistence;
 using Logistica.WebApi.Middleware;
+using Logistica.WebApi.Salud;
 using Logistica.WebApi.ServiceDiscovery;
 using MediatR;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 
@@ -112,7 +114,10 @@ builder.Services.AddAuthorization(options =>
     options.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
 
 // Service Discovery: se registra en Consul con health check a GET /health.
-builder.Services.AddHealthChecks().AddDbContextCheck<LogisticaDbContext>();
+// H2 (REGLAS-MINIMAS, L50 #13): the database and the broker, with the common RespuestaSalud JSON.
+builder.Services.AddHealthChecks()
+    .AddDbContextCheck<LogisticaDbContext>(RespuestaSalud.BaseDeDatos)
+    .AddCheck<RabbitMqHealthCheck>(RespuestaSalud.Broker, timeout: TimeSpan.FromSeconds(3));
 builder.Services.RegisterServiceToServiceDiscovery(builder.Configuration);
 
 var app = builder.Build();
@@ -149,7 +154,8 @@ app.UseHttpsRedirection();
 app.UseAuthentication();
 app.UseAuthorization();
 
-app.MapHealthChecks("/health").AllowAnonymous();
+app.MapHealthChecks("/health", new HealthCheckOptions { ResponseWriter = RespuestaSalud.EscribirAsync })
+    .AllowAnonymous();
 app.MapControllers();
 
 app.Run();
