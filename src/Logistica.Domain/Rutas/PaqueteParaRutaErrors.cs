@@ -14,7 +14,7 @@ public static class PaqueteParaRutaErrors
         new("PAQUETE_RUTA_PACIENTE_NOMBRE_REQUERIDO", "El nombre del paciente es obligatorio", ErrorType.Validation);
 
     public static Error DireccionRequerida() =>
-        new("PAQUETE_RUTA_DIRECCION_REQUERIDA", "La direccion de entrega es obligatoria", ErrorType.Validation);
+        new("PAQUETE_RUTA_DIRECCION_REQUERIDA", "La dirección de entrega es obligatoria", ErrorType.Validation);
 
     public static Error ContratoCateringRequerido() =>
         new("PAQUETE_RUTA_CONTRATO_CATERING_REQUERIDO", "El id del contrato de catering es obligatorio", ErrorType.Validation); // I14
