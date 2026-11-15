@@ -19,7 +19,7 @@ evaluación nutricional del paciente.
 
 ## 2. Funcionalidades
 
-Cobertura asignada por §6.9 del maestro (`docs/SISTEMA.md`): **HU-37 a HU-44**.
+Cobertura asignada: **HU-37 a HU-44** (`docs/DESIGN.md` §4).
 
 | HU | Historia | Estado |
 |---|---|---|
@@ -392,7 +392,7 @@ de mensajería todavía — es un punto de corte deliberado, §10 del maestro).
 | `EntregaConfirmada` | BC6 → BC1 | confirmar una entrega |
 | `IncidenciaEntregaRegistrada` | BC6 → BC1, BC4 | reportar una incidencia |
 
-**Los tres payloads salientes son los del catálogo `../../ESTADO-IMPLEMENTACION.md` §5 (G1; nacieron de `docs/SISTEMA.md` §9.12, §9.13 y §9.14, hoy referencia histórica), campo por
+**Los tres payloads salientes son los del catálogo `../../ESTADO-IMPLEMENTACION.md` §5 (G1), campo por
 campo, sin aplanar.** `EntregaConfirmada` lleva la constancia como objeto **anidado**, con
 `coordenadasConfirmacion` presente en el contrato aunque su valor sea `null`.
 `IncidenciaEntregaRegistrada` lleva `urlFoto`: son **diez** campos, no nueve. Cada uno de los
@@ -400,8 +400,7 @@ tres está cubierto por su propio test de contrato en `Logistica.Application.Tes
 los casos de campo opcional en `null`.
 
 **Contract testing (Pact).** Además de esos tests de serialización, `tests/Logistica.ContractTests`
-verifica con **PactNet 5** el acuerdo real con las otras dos puntas del sistema (`docs/SISTEMA.md`
-§13.5): como **consumidor** de `ms-produccion-alimentos` (`PaquetesListosParaEntrega`, message
+verifica con **PactNet 5** el acuerdo real con las otras dos puntas del sistema (`DESIGN.md` §15.5): como **consumidor** de `ms-produccion-alimentos` (`PaquetesListosParaEntrega`, message
 pact real, pasa por el handler real) y como **proveedor** de `ms-pacientes`
 (`EntregaConfirmada` + `IncidenciaEntregaRegistrada`) y `ms-catering`
 (`IncidenciaEntregaRegistrada`) — estos dos últimos por **Pact HTTP** sobre un shim de solo test
@@ -470,8 +469,8 @@ docker compose up -d
 dotnet run --project src/Logistica.WebApi
 ```
 
-Con la API arriba, abrir `demo/demo.http` (extensión **REST Client** de VS Code) y correrlo
-**de arriba a abajo, de una sola pasada, contra base limpia**: el orden de las peticiones es
+Con la API arriba, correr la colección `../../ms-api-gateway/pruebas/postman/NUR-TRICENTER-Defensa.postman_collection.json` o el script
+`../../ms-api-gateway/pruebas/flujo-e2e.ps1`, **de arriba a abajo, de una sola pasada, contra base limpia**: el orden de las peticiones es
 parte de lo que demuestra — I11 no distingue un ensayo anterior de la demo, y en trozos el
 lote de paquetes y las rutas que depende de él quedan inconsistentes.
 

@@ -6,7 +6,7 @@ using Logistica.Infrastructure.Persistence;
 
 namespace Logistica.Infrastructure.Messaging;
 
-// Reemplaza a LoggingIntegrationEventPublisher (SISTEMA.md §10.6). No publica: agrega la fila a
+// Reemplaza a LoggingIntegrationEventPublisher (DESIGN.md §21). No publica: agrega la fila a
 // outbox_messages en el MISMO DbContext. Las politicas de IntegrationEventHandlers corren dentro
 // de UnitOfWork.CommitAsync, antes de SaveChangesAsync (§12.6), asi que el evento se guarda
 // atomicamente con la ruta. La publicacion real a RabbitMQ la hace OutboxPublisherBackgroundService.

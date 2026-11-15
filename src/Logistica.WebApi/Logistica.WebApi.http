@@ -1,5 +1,4 @@
-### Pruebas rápidas de ms-logistica contra el puerto directo (el recorrido completo está
-### en demo/demo.http). Todo endpoint salvo /health exige el JWT que emite el API Gateway:
+### Pruebas rápidas de ms-logistica contra el puerto directo. Todo endpoint salvo /health exige el JWT que emite el API Gateway:
 ### POST http://localhost:5000/auth/login y pegar el token en @token.
 
 @host = http://localhost:5060

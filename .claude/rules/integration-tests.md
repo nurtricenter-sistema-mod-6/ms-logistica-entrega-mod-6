@@ -19,7 +19,7 @@ El contenedor lo levanta el propio test; nunca se usa un PostgreSQL local ya cor
 por un proveedor en memoria (`UseInMemoryDatabase`) o por repositorios fake: eso es
 unit test, un nivel distinto.
 
-**Por qué:** `SISTEMA.md` §13.4 — «el contenedor lo levanta el test; no se usa
+**Por qué:** `DESIGN.md` §15.4 — «el contenedor lo levanta el test; no se usa
 [el PostgreSQL de desarrollo]»; es el nivel que cierra el hueco de mapeos EF Core,
 índices, binding y traducción `ErrorType` → HTTP que un unit test con fakes no cubre.
 
@@ -29,7 +29,7 @@ Un contenedor Postgres por colección de xUnit (`ICollectionFixture`), con las
 migraciones aplicadas al arrancar. Cada clase de test parte de una base limpia. Ningún
 test depende del orden de ejecución ni del resultado de otro test.
 
-**Por qué:** `SISTEMA.md` §13.4 — «un contenedor por colección de xUnit, migraciones
+**Por qué:** `DESIGN.md` §15.4 — «un contenedor por colección de xUnit, migraciones
 aplicadas al arrancar y base limpia por clase de test; los tests no dependen del
 orden».
 
@@ -41,7 +41,7 @@ tal como los fija la tabla de flujos de `docs/DESIGN.md` §15.4 (o la sección
 equivalente que ese documento use para enumerar los flujos de integración).
 
 **Por qué:** son los traits que permiten `dotnet test --filter Capa=Integracion` y
-distinguir un flujo de otro (`CLAUDE.md`, «Pruebas (módulo 4)»; `SISTEMA.md` §13.4 —
+distinguir un flujo de otro (`CLAUDE.md`, «Pruebas (módulo 4)»; `DESIGN.md` §15.4 —
 «cada flujo del §12 del DESIGN.md es una clase de test con
 `[Trait("Flujo", "F<n>-<nombre>")]`»).
 
@@ -54,9 +54,9 @@ endpoint HTTP de integración del microservicio (`POST /api/integracion/*` o el 
 `docs/DESIGN.md` documente). Nunca se llama a otro microservicio real ni se levanta más
 de un microservicio en el mismo test.
 
-**Por qué:** `SISTEMA.md` §13.4 — «el `IIntegrationEventPublisher` se sustituye en la
+**Por qué:** `DESIGN.md` §15.4 — «el `IIntegrationEventPublisher` se sustituye en la
 factory por un publicador que captura los eventos [...]. Los eventos entrantes se
-simulan llamando a `POST /api/integracion/*`. No se llama a otros microservicios».
+entregan al manejador del consumidor con el payload del contrato (`PrecondicionHelper`). No se llama a otros microservicios».
 
 ## IT-05 · Por flujo: camino correcto y camino incorrecto
 
@@ -66,7 +66,7 @@ cuerpo `{codigo, mensaje}` (nunca solo el HTTP), y que el estado persistido no c
 —releyendo el agregado o la fila desde la base, no desde una variable en memoria del
 test.
 
-**Por qué:** `SISTEMA.md` §13.4 — «mínimo por microservicio: dos flujos completos, y en
+**Por qué:** `DESIGN.md` §15.4 — «mínimo por microservicio: dos flujos completos, y en
 ellos al menos un camino correcto y uno incorrecto. El incorrecto afirma el HTTP y el
 `codigo` del cuerpo, y que el estado persistido no cambió».
 
@@ -90,8 +90,8 @@ presentes con valor `null` y sin aplanar los objetos anidados del contrato—, i
 en el nivel unit (reglas equivalentes a UT-08/UT-09 de `.claude/rules/unit-tests.md`).
 Nunca se afirma solo que «se publicó algo».
 
-**Por qué:** `SISTEMA.md` §13.3 exige comparar exactamente contra la tabla del evento
-en §9 del maestro; ese mismo estándar de exhaustividad aplica cuando el evento se
+**Por qué:** `DESIGN.md` §15.3 exige comparar exactamente contra la tabla del evento
+del catálogo (ESTADO-IMPLEMENTACION.md §5); ese mismo estándar de exhaustividad aplica cuando el evento se
 observa a través del publicador capturado en un test de integración.
 
 ## IT-08 · Determinismo
@@ -114,7 +114,7 @@ revela que el código no cumple `docs/DESIGN.md`, se deja escrito con
 Antes de registrar la incoherencia, se revisa `docs/DESIGN.md` §19: si coincide con una
 desviación `D-xx` ya documentada, la entrada la cita en vez de duplicarla.
 
-**Por qué:** `SISTEMA.md` §13.7 — «un test nunca se hace pasar tocando `src/`. Si
+**Por qué:** `DESIGN.md` §15.8 — «un test nunca se hace pasar tocando `src/`. Si
 revela una contradicción con `DESIGN.md`, se aplica el protocolo de incoherencias»
 (idéntico a UT-15, aplicado aquí al nivel de integración).
 

@@ -6,7 +6,7 @@ using Logistica.Domain.Shared;
 
 namespace Logistica.Application.Tests.Rutas.IntegrationEventHandlers;
 
-// §8.3 DESIGN.md, SISTEMA.md §9.12: traductor de RutaOptimizadaGenerada (dominio) a
+// §8.3 DESIGN.md, catálogo de eventos (ESTADO-IMPLEMENTACION.md §5): traductor de RutaOptimizadaGenerada (dominio) a
 // RutaOptimizadaGeneradaIntegrationEvent (integracion), via DomainToIntegrationMapper.
 [Trait("Capa", "Unit")]
 public class PublicarRutaOptimizadaGeneradaHandlerTests

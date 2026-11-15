@@ -6,9 +6,9 @@ using Logistica.Domain.Shared;
 
 namespace Logistica.Application.Tests.Rutas.IntegrationEventHandlers;
 
-// §8.3 DESIGN.md, SISTEMA.md §9.14: traductor de IncidenciaEntregaRegistrada (dominio) a
+// §8.3 DESIGN.md, catálogo de eventos (ESTADO-IMPLEMENTACION.md §5): traductor de IncidenciaEntregaRegistrada (dominio) a
 // IncidenciaEntregaRegistradaIntegrationEvent (integracion). Diez campos, no nueve: urlFoto
-// existe siempre en el payload aunque su valor sea null (CLAUDE.md, SISTEMA.md §9.14).
+// existe siempre en el payload aunque su valor sea null (CLAUDE.md, catálogo de eventos (ESTADO-IMPLEMENTACION.md §5)).
 [Trait("Capa", "Unit")]
 public class PublicarIncidenciaEntregaRegistradaHandlerTests
 {

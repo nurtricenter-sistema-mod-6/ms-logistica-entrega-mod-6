@@ -2,7 +2,7 @@
 
 namespace Logistica.Application.IntegrationEvents;
 
-// SISTEMA.md §9.14 — BC6 -> BC1 y BC4. DIEZ campos, no nueve: urlFoto existe siempre en el
+// catálogo de eventos (ESTADO-IMPLEMENTACION.md §5) — BC6 -> BC1 y BC4. DIEZ campos, no nueve: urlFoto existe siempre en el
 // DTO de ambos consumidores aunque su valor sea null.
 public sealed record IncidenciaEntregaRegistradaIntegrationEvent(
     Guid RutaId,

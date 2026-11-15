@@ -10,7 +10,7 @@ description: >
 # contract-test-generator
 
 Genérica: no nombra pares, eventos ni códigos de error de ningún microservicio en
-particular. Todo dato específico se lee en tiempo de ejecución de `docs/SISTEMA.md`,
+particular. Todo dato específico se lee en tiempo de ejecución de `../../ESTADO-IMPLEMENTACION.md` §5,
 `docs/DESIGN.md` (§15.5, pares de contrato) del repositorio donde se esté
 trabajando.
 
@@ -26,7 +26,7 @@ trabajando.
 4. Ubica el traductor/handler/endpoint real del par con
    `mcp__codegraph__codegraph_explore` si está disponible; si no, `Grep`/`Glob`.
 5. Lee el código real y lo que le corresponde en el catálogo `../../ESTADO-IMPLEMENTACION.md` §5 (forma exacta del
-   evento, campos opcionales incluidos; G1) y en `docs/SISTEMA.md` §13.5 (a qué par pertenece).
+   evento, campos opcionales incluidos; G1) y en `docs/DESIGN.md` §15.5 (a qué par pertenece).
 6. **Antes de escribir ningún test**, presenta una tabla: interacción → regla `CT-xx` →
    campos con matcher → caso opcional cubierto.
 7. Escribe la clase de test en la ubicación que declare `.claude/rules/contract-tests.md`
@@ -43,7 +43,7 @@ trabajando.
    aplica).
 10. Devuelve la lista de archivos creados o modificados.
 
-## Si el código de `src/` no cumple `SISTEMA.md`/`DESIGN.md`
+## Si el código de `src/` no cumple el catálogo o `DESIGN.md`
 
 No se toca `src/`. El test se deja escrito con `[Fact(Skip = "INC-<n>")]` (CT-09) y se
 aplica el protocolo de incoherencias de `CLAUDE.md`.

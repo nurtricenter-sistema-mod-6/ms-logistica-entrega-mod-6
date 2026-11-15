@@ -1,6 +1,6 @@
 ﻿namespace Logistica.Application.IntegrationEvents;
 
-// SISTEMA.md §8: las coordenadas van ANIDADAS, no aplanadas.
+// catálogo de eventos (ESTADO-IMPLEMENTACION.md §5): las coordenadas van ANIDADAS, no aplanadas.
 public sealed record DireccionGeoDto(
     string Calle,
     string Zona,

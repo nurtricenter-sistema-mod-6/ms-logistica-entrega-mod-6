@@ -1,4 +1,4 @@
 ﻿namespace Logistica.Application.IntegrationEvents;
 
-// SISTEMA.md §8: tipo compartido, forma identica en los seis microservicios.
+// catálogo de eventos (ESTADO-IMPLEMENTACION.md §5): tipo compartido, forma identica en los seis microservicios.
 public sealed record CoordenadasDto(decimal Latitud, decimal Longitud);

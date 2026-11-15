@@ -1,6 +1,6 @@
 ﻿namespace Logistica.Application.IntegrationEvents;
 
-// SISTEMA.md §9.11 — PaqueteListo
+// catálogo de eventos (ESTADO-IMPLEMENTACION.md §5) — PaqueteListo
 public sealed record PaqueteListoDto(
     Guid PaqueteId, // identificador de tracking (RN-17)
     Guid PacienteId,

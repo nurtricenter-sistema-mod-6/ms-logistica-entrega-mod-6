@@ -85,7 +85,7 @@ public sealed class ConfirmacionDeEntregaTests
         Assert.NotEqual(Guid.Empty, evt.PacienteId);
         Assert.Equal("Paciente Prueba", evt.PacienteNombre);
 
-        // Constancia ANIDADA (SISTEMA.md §9.13): nunca aplanada
+        // Constancia ANIDADA (catálogo de eventos (ESTADO-IMPLEMENTACION.md §5)): nunca aplanada
         Assert.NotNull(evt.Constancia);
         Assert.Equal(TipoConstancia.FOTO, evt.Constancia.Tipo);
         Assert.Equal("Receptor Prueba", evt.Constancia.ReceptorNombre);

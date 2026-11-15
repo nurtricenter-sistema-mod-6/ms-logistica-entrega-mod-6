@@ -1,5 +1,5 @@
 <#
-    SISTEMA.md §13.5: intercambio de pacts multi-repo sin broker. Copia los pacts generados por
+    DESIGN.md seccion 15.5: intercambio de pacts multi-repo sin broker. Copia los pacts generados por
     este repositorio (donde ms-logistica-entrega es CONSUMIDOR o donde autora un pacto
     "bootstrap" en nombre de un proveedor/consumidor externo, CT-08) a la carpeta pacts/ de cada
     repositorio hermano real.

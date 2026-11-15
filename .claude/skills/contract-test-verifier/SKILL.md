@@ -2,7 +2,7 @@
 name: contract-test-verifier
 description: >
   Verifica que los contract tests generados cumplan
-  .claude/rules/contract-tests.md, el catálogo ESTADO-IMPLEMENTACION.md §5 y docs/SISTEMA.md §13.5, sin modificar
+  .claude/rules/contract-tests.md, el catálogo ESTADO-IMPLEMENTACION.md §5 y docs/DESIGN.md §15.5, sin modificar
   nada. Usar tras generar o corregir contract tests, antes de darlos por
   buenos.
 ---
@@ -11,7 +11,7 @@ description: >
 
 Genérica: no nombra pares, eventos ni códigos de error de ningún microservicio en
 particular. Todo dato específico se contrasta en tiempo de ejecución contra
-`docs/SISTEMA.md` y `docs/DESIGN.md` del repositorio donde se esté trabajando.
+el catálogo `../../ESTADO-IMPLEMENTACION.md` §5 y `docs/DESIGN.md` del repositorio donde se esté trabajando.
 
 ## Procedimiento
 

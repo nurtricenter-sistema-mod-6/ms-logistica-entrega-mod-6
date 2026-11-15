@@ -1,6 +1,6 @@
 ﻿namespace Logistica.Application.IntegrationEvents;
 
-// SISTEMA.md §9.12 — ParadaOrdenada
+// catálogo de eventos (ESTADO-IMPLEMENTACION.md §5) — ParadaOrdenada
 public sealed record ParadaOrdenadaDto(
     Guid ParadaId,
     int Orden,

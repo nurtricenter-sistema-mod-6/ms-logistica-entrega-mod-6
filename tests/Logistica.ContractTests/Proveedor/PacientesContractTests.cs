@@ -8,7 +8,7 @@ using Xunit.Abstractions;
 
 namespace Logistica.ContractTests.Proveedor;
 
-// Par #10 (SISTEMA.md §13.5): ms-logistica-entrega es PROVEEDOR de ms-pacientes, con DOS
+// Par #10 (DESIGN.md §15.5): ms-logistica-entrega es PROVEEDOR de ms-pacientes, con DOS
 // interacciones (EntregaConfirmada, IncidenciaEntregaRegistrada) -- es el par minimo viable de
 // la actividad ("al menos dos solicitudes... verificadas desde el provider").
 //

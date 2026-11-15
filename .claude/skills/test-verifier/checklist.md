@@ -10,7 +10,7 @@ comando).
 | UT-01 | Solo Domain/Application, con fakes; nada de infraestructura real | Lectura: sin `EF Core`, PostgreSQL, Testcontainers ni HTTP; los repositorios y publicadores usados son fakes en memoria |
 | UT-02 | `[Trait("Capa", "Unit")]` en cada clase | Grep: `[Trait("Capa", "Unit")]` presente en cada clase de test del archivo |
 | UT-03 | AAA, un comportamiento por test | Lectura: comentarios `// Arrange` `// Act` `// Assert` presentes y un solo comportamiento verificado por método |
-| UT-04 | Nombre `Metodo_Escenario_Resultado` + código citado | Lectura y contraste contra `docs/DESIGN.md` §6 / `docs/SISTEMA.md`: el nombre sigue el patrón, y si prueba una invariante, el código aparece en el nombre y en un comentario `// Ixx (RN-xx)` |
+| UT-04 | Nombre `Metodo_Escenario_Resultado` + código citado | Lectura y contraste contra `docs/DESIGN.md` §6 y las reglas del caso de estudio: el nombre sigue el patrón, y si prueba una invariante, el código aparece en el nombre y en un comentario `// Ixx (RN-xx)` |
 | UT-05 | Caso negativo y positivo por invariante | Lectura: por cada invariante que le corresponde al objetivo, existe al menos un test que la viola y uno que la cumple |
 | UT-06 | Camino feliz + cada rama de error, sin efectos en el fallo | Lectura: el handler tiene un test de camino feliz y uno por cada rama de error declarada; los de fallo afirman que no hubo cambios en el repositorio fake, ni commit del `UnitOfWork`, ni eventos publicados |
 | UT-07 | `Error.Code` y `Error.Type` exactos | Lectura y contraste contra `docs/DESIGN.md` §13: el código y el `ErrorType` afirmados coinciden con el catálogo, no con uno parecido |

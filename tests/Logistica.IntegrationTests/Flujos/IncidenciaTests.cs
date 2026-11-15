@@ -79,7 +79,7 @@ public sealed class IncidenciaTests
         Assert.Null(parada.Incidencia.UrlFoto);          // no se adjunto archivo
 
         // Assert — IncidenciaEntregaRegistradaIntegrationEvent capturado (IT-07)
-        // SISTEMA.md §9.14: DIEZ campos, no nueve; urlFoto presente aunque sea null.
+        // catálogo de eventos (ESTADO-IMPLEMENTACION.md §5): DIEZ campos, no nueve; urlFoto presente aunque sea null.
         var events = _factory.Publisher.GetEvents<IncidenciaEntregaRegistradaIntegrationEvent>();
         Assert.Single(events); // exactamente uno, no solo "algo"
 

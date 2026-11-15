@@ -4,7 +4,7 @@ using MediatR;
 
 namespace Logistica.Application.Rutas.IntegrationEventHandlers;
 
-// §8.3 DESIGN.md, SISTEMA.md §9.13. I14 (RN-16, RN-23): traduce sin resolver el pacienteId, delegado a DomainToIntegrationMapper
+// §8.3 DESIGN.md, catálogo de eventos (ESTADO-IMPLEMENTACION.md §5). I14 (RN-16, RN-23): traduce sin resolver el pacienteId, delegado a DomainToIntegrationMapper
 internal sealed class PublicarEntregaConfirmadaHandler(IIntegrationEventPublisher publisher)
     : INotificationHandler<EntregaConfirmada>
 {

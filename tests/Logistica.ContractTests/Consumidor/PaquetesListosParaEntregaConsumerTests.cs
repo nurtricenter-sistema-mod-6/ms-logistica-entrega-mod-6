@@ -12,7 +12,7 @@ using Xunit.Abstractions;
 
 namespace Logistica.ContractTests.Consumidor;
 
-// Par #9 (SISTEMA.md §13.5): ms-logistica-entrega es CONSUMIDOR de ms-produccion-alimentos.
+// Par #9 (DESIGN.md §15.5): ms-logistica-entrega es CONSUMIDOR de ms-produccion-alimentos.
 // Transporte: message pact real de PactNet 5 (sin bloqueo, DESIGN.md §15.5).
 [Trait("Capa", "Contrato")]
 public sealed class PaquetesListosParaEntregaConsumerTests

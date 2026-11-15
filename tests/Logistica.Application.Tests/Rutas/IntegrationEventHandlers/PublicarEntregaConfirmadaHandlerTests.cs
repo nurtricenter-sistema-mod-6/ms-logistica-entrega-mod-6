@@ -6,7 +6,7 @@ using Logistica.Domain.Shared;
 
 namespace Logistica.Application.Tests.Rutas.IntegrationEventHandlers;
 
-// §8.3 DESIGN.md, SISTEMA.md §9.13: traductor de EntregaConfirmada (dominio) a
+// §8.3 DESIGN.md, catálogo de eventos (ESTADO-IMPLEMENTACION.md §5): traductor de EntregaConfirmada (dominio) a
 // EntregaConfirmadaIntegrationEvent (integracion). La constancia viaja ANIDADA (§9 del maestro,
 // CLAUDE.md) y coordenadasConfirmacion existe en el payload aunque valga null.
 [Trait("Capa", "Unit")]

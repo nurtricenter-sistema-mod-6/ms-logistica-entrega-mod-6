@@ -30,7 +30,7 @@ public static class DependencyInjection
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<IEvidenciaStorage, PostgresEvidenciaStorage>(); // S25: same commit as the aggregate
 
-        // SISTEMA.md §10.6 (Modulo 5): RabbitMQ (exchange topic nurtricenter.events) con
+        // DESIGN.md §21 (Modulo 5): RabbitMQ (exchange topic nurtricenter.events) con
         // Transactional Outbox para publicar y un consumidor con inbox idempotente en lugar de
         // POST /api/integracion/paquetes-listos. No hay HTTP entre microservicios.
         services.Configure<RabbitMqOptions>(configuration.GetSection("RabbitMq"));

@@ -4,7 +4,7 @@ using MediatR;
 
 namespace Logistica.Application.Rutas.IntegrationEventHandlers;
 
-// §8.3 DESIGN.md, SISTEMA.md §9.12
+// §8.3 DESIGN.md, catálogo de eventos (ESTADO-IMPLEMENTACION.md §5)
 internal sealed class PublicarRutaOptimizadaGeneradaHandler(IIntegrationEventPublisher publisher)
     : INotificationHandler<RutaOptimizadaGenerada>
 {

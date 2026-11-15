@@ -7,18 +7,18 @@ paths:
 
 Genéricas para los seis microservicios de NUR-TRICENTER. No nombran pares, eventos,
 Value Objects ni códigos de error de ningún microservicio en particular: esos datos se
-leen en tiempo de ejecución del catálogo `../../ESTADO-IMPLEMENTACION.md` §5 (forma de los eventos, G1), de `docs/SISTEMA.md` §13.5 y de `docs/DESIGN.md` §15.5 del
+leen en tiempo de ejecución del catálogo `../../ESTADO-IMPLEMENTACION.md` §5 (forma de los eventos, G1), y de `docs/DESIGN.md` §15.5 del
 repositorio donde se esté trabajando. Cada regla tiene un ID estable (`CT-xx`) que no se
 renumera.
 
 ## CT-01 · Mecanismo por defecto: message pacts de PactNet 5, sin broker
 
-El mecanismo por defecto es un *message pact* de PactNet 5 (`SISTEMA.md` §13.5,
+El mecanismo por defecto es un *message pact* de PactNet 5 (`DESIGN.md` §15.5,
 INC-S39). Sin Pact Broker: el intercambio entre repositorios es multi-repo, por copia de
 archivo (`scripts/publicar-pacts.ps1`). Nombre de archivo:
 `pacts/<Consumidor>-<Proveedor>.json`.
 
-**Por qué:** `SISTEMA.md` §13.5 — «la comunicación entre contextos es por eventos, así
+**Por qué:** `DESIGN.md` §15.5 — «la comunicación entre contextos es por eventos, así
 que el contrato se prueba con message pacts de PactNet 5»; «intercambio de archivos:
 multi-repo sin broker».
 
@@ -73,7 +73,7 @@ lo que se prueba aquí es el contrato de entrada (deserialización, construcció
 validaciones de forma), no el efecto de persistencia, que ya cubre el nivel de
 integración.
 
-**Por qué:** `SISTEMA.md` §13.5 — «el consumidor... lo pasa por su handler real».
+**Por qué:** `DESIGN.md` §15.5 — «el consumidor... lo pasa por su handler real».
 
 ## CT-05 · Lado proveedor: el traductor real, con las `JsonSerializerOptions` reales
 
@@ -83,7 +83,7 @@ usa el publicador real (nunca unas creadas ad hoc para el test, aunque tengan el
 valor: se copian literalmente de la fuente real y se referencia esa fuente en un
 comentario).
 
-**Por qué:** `SISTEMA.md` §13.5 — «el proveedor... produce el evento con su traductor
+**Por qué:** `DESIGN.md` §15.5 — «el proveedor... produce el evento con su traductor
 real y lo serializa con las mismas JsonSerializerOptions del publicador».
 
 ## CT-06 · Campos opcionales cubiertos en ambos estados
@@ -120,10 +120,10 @@ Pact existe para dar.
 ## CT-09 · Nunca se toca `src/` para que un test pase
 
 Un test de este nivel nunca se hace pasar modificando código de `src/`. Si un test
-revela que el código no cumple `docs/SISTEMA.md`/`docs/DESIGN.md`, se deja escrito con
+revela que el código no cumple el catálogo o `docs/DESIGN.md`, se deja escrito con
 `[Fact(Skip = "INC-<n>")]` y se aplica el protocolo de incoherencias de `CLAUDE.md`.
 
-**Por qué:** `SISTEMA.md` §13.5 — «un pact que el proveedor no verifica es un contrato
+**Por qué:** `DESIGN.md` §15.5 — «un pact que el proveedor no verifica es un contrato
 roto: se corrige en el lado que se desvió de §9, nunca editando el .json a mano» —
 mismo principio aplicado al código que produce o consume el evento.
 
@@ -148,7 +148,7 @@ Nada de FluentAssertions (INC-S38)».
 ## CT-12 · Qué no se prueba en este nivel
 
 No se escriben tests de contrato para: un bus de mensajería real (Kafka, RabbitMQ,
-etc. — la integración real hoy es in-process, `SISTEMA.md` §10.1), un Pact Broker real
+etc. — el broker real lo cubre el e2e del gateway, `DESIGN.md` §21), un Pact Broker real
 (la decisión vinculante es sin broker), ni condiciones de carrera entre publicaciones
 concurrentes. Eso queda fuera de alcance del módulo 4 según `docs/DESIGN.md` §15.7 (o
 la sección equivalente que ese documento use para delimitar lo que el módulo 4 no

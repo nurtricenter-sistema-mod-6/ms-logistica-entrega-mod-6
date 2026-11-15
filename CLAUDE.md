@@ -13,7 +13,6 @@ Esta guía describe solo el interior de este microservicio y no puede contradeci
 | Archivo | Qué es |
 |---|---|
 | `docs/DESIGN.md` | La especificación de este microservicio. §21 describe la fase del Módulo 5 (broker, Outbox, Gateway, Consul, JWT) |
-| `docs/SISTEMA.md` | Copia literal del maestro del Módulo 4. Referencia histórica: no se edita, y en lo transversal manda la raíz |
 | `../../INCOHERENCIAS.md` | El registro único de contradicciones de todo el repositorio |
 | `../../odd/tasks/plan-adecuacion.md` | El plan vivo: specs, partes y log de decisiones |
 
@@ -44,16 +43,16 @@ Solo el usuario decide una incoherencia. Cuando lo haga, se anota su decisión e
   indica si es del agregado, del VO, de la entidad hija o del handler. No se
   mueven de sitio. Cada comprobación cita su código: `// I4 (RN-16)`.
 - **Los códigos no se inventan ni se renumeran.** RN-xx y HU-xx salen de
-  SISTEMA.md; I1–I14 de docs/DESIGN.md §6. Si falta uno, es una incoherencia.
+  `../../CASO-DE-ESTUDIO.md` y de `docs/DESIGN.md` §4; I1–I14 de docs/DESIGN.md §6. Si falta uno, es una incoherencia.
 - **Regla de dependencias:** Domain ← Application ← Infrastructure ← WebApi.
   `Domain` referencia únicamente `Joseco.DDD.Core`; nada de EF Core, HTTP ni
   MediatR, salvo los `record : DomainEvent`.
 - **Errores.** Los agregados lanzan `DomainException(Error)` con un `Error` del
   catálogo de docs/DESIGN.md §13 y el `ErrorType` exacto que ahí se declara
-  (SISTEMA.md §12.1). Nunca excepciones nativas de .NET desde Domain, nunca un
+  (DESIGN.md §13). Nunca excepciones nativas de .NET desde Domain, nunca un
   código inventado, y **nunca se copia el ErrorType de un código parecido**.
   Desde `Domain` solo salen `Validation` y `Conflict`.
-- **Nunca `Parse`, siempre `TryParse`** (SISTEMA.md §12.1.1). Ninguna
+- **Nunca `Parse`, siempre `TryParse`** (DESIGN.md §13). Ninguna
   conversión de texto a enum, número, `Guid` o fecha —binding de un DTO,
   mapeo de un evento entrante, lectura de configuración— puede lanzar una
   excepción nativa. `Enum.Parse<T>(...)` sin guarda devuelve **500** donde
@@ -72,7 +71,7 @@ Las trampas de la API real del paquete (resumen; la guía común repite lo esenc
   `new Error(codigo, mensaje, ErrorType.Validation, args)`.
 - `DomainEvent.OccuredOn` va con una sola `r` y usa `DateTime.Now` (hora
   local). **Todo evento de integración fija `DateTime.UtcNow` al construirse**
-  (INC-S4, `SISTEMA.md` §12.11).
+  (INC-S4, `DESIGN.md` §9).
 - `Entity(Guid.Empty)` lanza `ArgumentException`, no `DomainException`. Por eso
   **ningún `Guid` externo llega al constructor de un agregado**: se genera con
   `Guid.NewGuid()` dentro del factory (INC-S2).
@@ -98,7 +97,7 @@ que no hereda de `Entity` y no se accede por `IRepository<T>` (§5.2, §9.4).
 | I12 | `PaqueteRecibidoStore.UpsertAsync` | Es propiedad del adaptador de persistencia |
 
 Sus objetos `Error` **sí** se declaran en `Domain` (`RutaErrors`): el
-vocabulario del error es vocabulario de dominio (§6.2, SISTEMA.md §12.1).
+vocabulario del error es vocabulario de dominio (§6.2, DESIGN.md §13).
 
 **`PARADA_NO_ENCONTRADA` es `Validation` → 400, nunca `NotFound`:** la lanza el
 agregado cuando el `paradaId` no está dentro de sus límites, y eso es una
@@ -164,7 +163,7 @@ tests/Logistica.Application.Tests  orquestación, políticas, contratos
 
 ## Pruebas (módulo 4)
 
-La estrategia es el §15 de `docs/DESIGN.md` (que sigue a `docs/SISTEMA.md` §13). Cuatro niveles:
+La estrategia es el §15 de `docs/DESIGN.md` (estrategia de pruebas del servicio). Cuatro niveles:
 unit (Domain + Application con fakes, y serialización de eventos), integración por flujos contra
 PostgreSQL real con Testcontainers, y contrato con Pact (message pacts).
 

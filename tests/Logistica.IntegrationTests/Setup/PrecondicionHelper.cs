@@ -19,7 +19,7 @@ public static class PrecondicionHelper
     public static async Task<Guid> LeerIdAsync(HttpResponseMessage response, string propiedad) =>
         (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty(propiedad).GetGuid();
 
-    // Payload tal como viaja por RabbitMQ: camelCase (SISTEMA.md §12.11).
+    // Payload tal como viaja por RabbitMQ: camelCase (DESIGN.md §9).
     private static readonly JsonSerializerOptions EventoOpts = new(JsonSerializerDefaults.Web);
 
     private static readonly JsonSerializerOptions JsonOpts = new()
@@ -47,8 +47,7 @@ public static class PrecondicionHelper
     }
 
     /// <summary>
-    /// Entrega al consumidor de RabbitMQ un evento paquetes.listos (SISTEMA.md §10.6, Modulo 5:
-    /// reemplaza al antiguo POST /api/integracion/paquetes-listos) — registra un paquete
+    /// Entrega al consumidor de RabbitMQ un evento paquetes.listos (DESIGN.md §21) — registra un paquete
     /// POR_ASIGNAR y devuelve el paqueteId generado por el caller. Se invoca el mismo
     /// manejador que usa el consumidor, con el payload JSON del contrato, sin broker.
     /// </summary>

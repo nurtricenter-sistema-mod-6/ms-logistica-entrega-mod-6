@@ -3,7 +3,7 @@ using Logistica.Application.IntegrationEvents;
 namespace Logistica.Application.Tests.TestSupport;
 
 // Builder de datos de prueba (UT-12): construye el contrato de entrada del endpoint de
-// integracion entrante (§11.8 DESIGN.md, SISTEMA.md §9.11) — PaquetesListosParaEntrega y su
+// integracion entrante (§11.8 DESIGN.md, catálogo de eventos (ESTADO-IMPLEMENTACION.md §5)) — PaquetesListosParaEntrega y su
 // PaqueteListoDto — con valores validos por defecto y overrides para las ramas de I14.
 public static class PaqueteListoDtoBuilder
 {
