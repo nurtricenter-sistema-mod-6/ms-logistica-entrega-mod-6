@@ -449,7 +449,7 @@ Reporte HTML completo en `docs/testing/coverage/index.html`; regenerar con
 ## 10. Puesta en marcha
 
 ```bash
-# Levanta PostgreSQL (contenedor nur-tricenter-postgres, base logistica_db, puerto 5432)
+# Levanta logistica_db (PostgreSQL, puerto host 5436) y logistica_api (5060); necesita la red nurtricenter_net
 docker compose up -d
 
 # Compila la solucion

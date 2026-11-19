@@ -194,8 +194,8 @@ dotnet ef migrations add <Nombre> --project src/Logistica.Infrastructure --start
 dotnet format
 ```
 
-PostgreSQL en Docker: contenedor `nur-tricenter-postgres`, base `logistica_db`,
-puerto 5432. La API escucha en **5060**.
+`docker compose up -d` levanta `logistica_db` (PostgreSQL, base `logistica_db`, puerto host
+5436) y `logistica_api`. La API escucha en **5060**.
 
 ## Commits
 
