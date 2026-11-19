@@ -43,7 +43,7 @@ Solo el usuario decide una incoherencia. Cuando lo haga, se anota su decisión e
   indica si es del agregado, del VO, de la entidad hija o del handler. No se
   mueven de sitio. Cada comprobación cita su código: `// I4 (RN-16)`.
 - **Los códigos no se inventan ni se renumeran.** RN-xx y HU-xx salen de
-  `../../CASO-DE-ESTUDIO.md` y de `docs/DESIGN.md` §4; I1–I14 de docs/DESIGN.md §6. Si falta uno, es una incoherencia.
+  `../../CASO-DE-ESTUDIO.md` y de `docs/DESIGN.md` §4; I1–I15 de docs/DESIGN.md §6 (las de orquestación, en §6.2). Si falta uno, es una incoherencia.
 - **Regla de dependencias:** Domain ← Application ← Infrastructure ← WebApi.
   `Domain` referencia únicamente `Joseco.DDD.Core`; nada de EF Core, HTTP ni
   MediatR, salvo los `record : DomainEvent`.
@@ -70,8 +70,10 @@ Las trampas de la API real del paquete (resumen; la guía común repite lo esenc
 - NO existe `Error.Validation(...)`. Se usa el constructor:
   `new Error(codigo, mensaje, ErrorType.Validation, args)`.
 - `DomainEvent.OccuredOn` va con una sola `r` y usa `DateTime.Now` (hora
-  local). **Todo evento de integración fija `DateTime.UtcNow` al construirse**
-  (INC-S4, `DESIGN.md` §9).
+  local). Por eso **ningún evento de integración usa `OccuredOn`**: su marca
+  temporal es el instante UTC del `TimeProvider` inyectado (S21, INC-9, INC-21;
+  `DESIGN.md` §9). `DateTime.UtcNow` solo se admite en metadatos de
+  infraestructura (`ocurrido_en` del outbox, `RecibidoEn` del inbox).
 - `Entity(Guid.Empty)` lanza `ArgumentException`, no `DomainException`. Por eso
   **ningún `Guid` externo llega al constructor de un agregado**: se genera con
   `Guid.NewGuid()` dentro del factory (INC-S2).
