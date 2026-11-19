@@ -256,14 +256,16 @@ public sealed class EvidenciasTests : IClassFixture<LogisticaWebApplicationFacto
     [InlineData("no-es-un-guid")]
     [InlineData("b0000000-0000-4000-8000-000000000001-1700000000000.png")] // file name of the disk phase
     [InlineData("..%2Fappsettings.json")]
-    public async Task Get_evidencia_con_id_invalido_devuelve_400_EVIDENCIA_NOMBRE_INVALIDO(string id)
+    public async Task Get_evidencia_con_id_invalido_devuelve_400_ID_INVALIDO(string id)
     {
         // Act
         var response = await _admin.GetAsync($"/evidencias/{id}");
 
-        // Assert
+        // Assert: INC-27, a malformed id is the generic D2.1 case, like any other route id (S27)
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Equal("EVIDENCIA_NOMBRE_INVALIDO", await CodigoAsync(response));
+        var cuerpo = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement;
+        Assert.Equal("ID_INVALIDO", cuerpo.GetProperty("codigo").GetString());
+        Assert.Equal("El identificador 'evidenciaId' no tiene un formato válido.", cuerpo.GetProperty("mensaje").GetString());
     }
 
     [Fact]

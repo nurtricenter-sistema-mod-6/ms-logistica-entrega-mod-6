@@ -29,6 +29,21 @@ public class ManejadoresCancelacionTests
         Assert.Empty(comando.Fechas);
     }
 
+    [Fact]
+    public async Task ContratoCancelado_en_snake_case_envia_el_comando_por_contrato()
+    {
+        // Arrange: INC-36 (M7), the consumer tolerates both styles
+        var sender = new SenderFake();
+        var json = $$"""{"contrato_id":"{{ContratoId}}","paciente_id":"{{PacienteId}}","tipo_servicio":"CATERING","fecha_cancelacion":"2026-09-20"}""";
+
+        // Act
+        await new ContratoCanceladoManejador(sender).ManejarAsync(json, CancellationToken.None);
+
+        // Assert
+        var comando = Assert.IsType<RetirarEntregasCanceladasCommand>(Assert.Single(sender.Enviados));
+        Assert.Equal(ContratoId, comando.ContratoCateringId);
+    }
+
     [Theory]
     [InlineData("ASESORAMIENTO")]
     [InlineData("EVALUACION")]
@@ -75,6 +90,37 @@ public class ManejadoresCancelacionTests
         Assert.Null(comando.ContratoCateringId);
         Assert.Equal(PacienteId, comando.PacienteId);
         Assert.Equal(new[] { new DateOnly(2026, 9, 27), new DateOnly(2026, 9, 28) }, comando.Fechas);
+    }
+
+    [Fact]
+    public async Task CalendarioCancelado_en_camelCase_envia_el_comando_por_paciente_y_fechas()
+    {
+        // Arrange: INC-36 (M7), the consumer tolerates both styles
+        var sender = new SenderFake();
+        var json = $$"""{"calendarioId":"{{Guid.NewGuid()}}","pacienteId":"{{PacienteId}}","fechasCanceladas":["2026-09-27","2026-09-28"]}""";
+
+        // Act
+        await new CalendarioCanceladoManejador(sender).ManejarAsync(json, CancellationToken.None);
+
+        // Assert
+        var comando = Assert.IsType<RetirarEntregasCanceladasCommand>(Assert.Single(sender.Enviados));
+        Assert.Equal(PacienteId, comando.PacienteId);
+        Assert.Equal(new[] { new DateOnly(2026, 9, 27), new DateOnly(2026, 9, 28) }, comando.Fechas);
+    }
+
+    [Fact]
+    public async Task CalendarioCancelado_sin_paciente_id_lanza_y_no_envia_nada()
+    {
+        // Arrange
+        var sender = new SenderFake();
+        var json = $$"""{"paciente_id":"{{Guid.Empty}}","fechas_canceladas":["2026-09-27"]}""";
+
+        // Act
+        await Assert.ThrowsAsync<FormatException>(() =>
+            new CalendarioCanceladoManejador(sender).ManejarAsync(json, CancellationToken.None));
+
+        // Assert
+        Assert.Empty(sender.Enviados);
     }
 
     [Fact]

@@ -59,7 +59,7 @@ Solo el usuario decide una incoherencia. Cuando lo haga, se anota su decisión e
   debía devolver 400. La conversión fallida lanza `DomainException` con
   código de catálogo.
 - **Colecciones**: campo privado `_paradas` + `IReadOnlyCollection<T>` público.
-- **Idempotencia** en el único endpoint de integración entrante (I12).
+- **Idempotencia** al consumir `paquetes.listos` (I12).
 - Un caso de uso, una carpeta, con su Command y su Handler.
 
 ## Joseco.DDD.Core
@@ -115,7 +115,7 @@ mitad que impide dejar las dos pobladas, y no es una convención.
 `EntregaConfirmada` lleva la constancia como objeto **ANIDADO**, con
 `coordenadasConfirmacion` presente aunque valga `null`.
 `IncidenciaEntregaRegistrada` lleva **`urlFoto`**: son diez campos, no nueve.
-Ninguno se aplana, y cada evento publicado lleva su test de contrato (§13.3).
+Ninguno se aplana, y cada evento publicado lleva su test de contrato (§15.3).
 
 **BC6 no geocodifica.** Las coordenadas llegan resueltas desde BC4 y
 `DireccionGeo` las exige (`DIRECCION_COORDENADAS_REQUERIDAS`). De HU-38, BC6

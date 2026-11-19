@@ -2,6 +2,7 @@ using Joseco.DDD.Core.Results;
 using Logistica.Application.Abstractions;
 using Logistica.Application.Rutas.Queries;
 using Logistica.Domain.Rutas;
+using Logistica.Domain.Shared;
 using Logistica.Infrastructure.Persistence;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -15,8 +16,9 @@ internal sealed class GetEvidenciaHandler(LogisticaDbContext context)
 {
     public async Task<EvidenciaArchivoDto> Handle(GetEvidenciaQuery request, CancellationToken cancellationToken)
     {
+        // INC-27 (S27, D2.1): a malformed id is the generic ID_INVALIDO, like any other route id.
         if (!Guid.TryParse(request.EvidenciaId, out var evidenciaId))
-            throw new DomainException(RutaErrors.EvidenciaNombreInvalido());
+            throw new DomainException(SharedErrors.IdInvalido("evidenciaId"));
 
         // Metadata first, without the bytes: a denied request never loads the content.
         var meta = await (

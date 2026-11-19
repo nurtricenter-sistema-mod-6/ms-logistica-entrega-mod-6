@@ -1,3 +1,4 @@
+using Joseco.DDD.Core.Results;
 using Logistica.Application.Abstractions;
 using Logistica.Infrastructure.Messaging;
 using Logistica.Infrastructure.Persistence;
@@ -17,6 +18,7 @@ namespace Logistica.IntegrationTests.Flujos;
 public sealed class InboxAtomicoTests : IClassFixture<LogisticaWebApplicationFactory>
 {
     private const string RoutingKeyQueFalla = "test.escribe_y_falla";
+    private const string RoutingKeyQueViolaUnaRegla = "test.viola_una_regla";
     private static readonly DateOnly FechaEntrega = new(2025, 6, 15);
 
     private readonly WebApplicationFactory<Program> _factory;
@@ -24,7 +26,10 @@ public sealed class InboxAtomicoTests : IClassFixture<LogisticaWebApplicationFac
     public InboxAtomicoTests(LogisticaWebApplicationFactory factory)
     {
         _factory = factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
-            services.AddScoped<IManejadorEventoIntegracion, ManejadorQueEscribeYFalla>()));
+        {
+            services.AddScoped<IManejadorEventoIntegracion, ManejadorQueEscribeYFalla>();
+            services.AddScoped<IManejadorEventoIntegracion, ManejadorQueViolaUnaRegla>();
+        }));
     }
 
     [Fact]
@@ -87,6 +92,22 @@ public sealed class InboxAtomicoTests : IClassFixture<LogisticaWebApplicationFac
         Assert.False(await db.EventosProcesados.AnyAsync(e => e.MessageId == "msg-roto-1"));
     }
 
+    [Fact]
+    public async Task Procesar_payload_que_viola_una_regla_de_dominio_va_directo_a_la_DLQ_sin_reintento()
+    {
+        // Arrange: INC-28, a DomainException is a contract violation, not a transient failure (M3)
+        var procesador = _factory.Services.GetRequiredService<ProcesadorMensajeIntegracion>();
+
+        // Act
+        var resultado = await procesador.ProcesarAsync(RoutingKeyQueViolaUnaRegla, "msg-regla-1", "{}", redelivered: false, CancellationToken.None);
+
+        // Assert
+        Assert.Equal(ResultadoProcesamiento.AlDeadLetter, resultado);
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<LogisticaDbContext>();
+        Assert.False(await db.EventosProcesados.AnyAsync(e => e.MessageId == "msg-regla-1"));
+    }
+
     // Applies the real paquetes.listos effect (which saves on its own) and then fails, like a
     // handler whose second step hits a transient error.
     private sealed class ManejadorQueEscribeYFalla(IServiceProvider services) : IManejadorEventoIntegracion
@@ -99,5 +120,14 @@ public sealed class InboxAtomicoTests : IClassFixture<LogisticaWebApplicationFac
             await real.ManejarAsync(payloadJson, ct);
             throw new InvalidOperationException("Fallo transitorio simulado despues de escribir.");
         }
+    }
+
+    // Rejects the payload with a business rule, like ProcesarPaquetesListosCommandHandler (I14).
+    private sealed class ManejadorQueViolaUnaRegla : IManejadorEventoIntegracion
+    {
+        public string RoutingKey => RoutingKeyQueViolaUnaRegla;
+
+        public Task ManejarAsync(string payloadJson, CancellationToken ct) =>
+            throw new DomainException(new Error("REGLA_SIMULADA", "Regla de negocio simulada.", ErrorType.Validation));
     }
 }

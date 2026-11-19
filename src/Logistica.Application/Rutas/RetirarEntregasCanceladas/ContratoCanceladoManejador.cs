@@ -5,16 +5,15 @@ using MediatR;
 namespace Logistica.Application.Rutas.RetirarEntregasCanceladas;
 
 // contrato.cancelado (ms-contratos, camelCase, catalogo §5). Only a CATERING contract has
-// deliveries; any other service type is ignored (§9.2.2 DESIGN.md).
+// deliveries; any other service type is ignored (§9.2.2 DESIGN.md). M7 (INC-36): snake_case is
+// read as well.
 public sealed class ContratoCanceladoManejador(ISender sender) : IManejadorEventoIntegracion
 {
-    private static readonly JsonSerializerOptions Opciones = new(JsonSerializerDefaults.Web);
-
     public string RoutingKey => "contrato.cancelado";
 
     public Task ManejarAsync(string payloadJson, CancellationToken ct)
     {
-        var evento = JsonSerializer.Deserialize<ContratoCanceladoPayload>(payloadJson, Opciones)
+        var evento = PayloadIntegracion.Deserializar<ContratoCanceladoPayload>(payloadJson)
             ?? throw new JsonException("Payload vacio para contrato.cancelado.");
 
         if (!string.Equals(evento.TipoServicio, "CATERING", StringComparison.OrdinalIgnoreCase))
