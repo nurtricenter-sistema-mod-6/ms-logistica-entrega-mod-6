@@ -16,6 +16,9 @@ namespace Logistica.Application.Tests.Rutas.ReportarIncidencia;
 [Trait("Capa", "Unit")]
 public class ReportarIncidenciaHandlerTests
 {
+    // UT-11: fixed clock for the tests that do not assert on the instant.
+    private static readonly TimeProvider Reloj = new RelojFijo(new DateTimeOffset(2025, 6, 15, 12, 0, 0, TimeSpan.Zero));
+
     private static Stream ArchivoValido() => new MemoryStream(new byte[] { 1, 2, 3 });
 
     [Fact]
@@ -25,7 +28,7 @@ public class ReportarIncidenciaHandlerTests
         var rutas = new RutaEntregaRepositoryFake();
         var evidencias = new EvidenciaStorageFake();
         var unitOfWork = new UnitOfWorkFake();
-        var handler = new ReportarIncidenciaCommandHandler(rutas, evidencias, unitOfWork);
+        var handler = new ReportarIncidenciaCommandHandler(rutas, evidencias, unitOfWork, Reloj);
 
         var command = new ReportarIncidenciaCommand(
             Guid.NewGuid(), Guid.NewGuid(), MotivoIncidencia.PACIENTE_AUSENTE, "No abrio la puerta", null, null);
@@ -50,7 +53,7 @@ public class ReportarIncidenciaHandlerTests
         await rutas.AddAsync(ruta);
         var evidencias = new EvidenciaStorageFake();
         var unitOfWork = new UnitOfWorkFake();
-        var handler = new ReportarIncidenciaCommandHandler(rutas, evidencias, unitOfWork);
+        var handler = new ReportarIncidenciaCommandHandler(rutas, evidencias, unitOfWork, Reloj);
 
         var parada = ruta.Paradas.Single();
         var command = new ReportarIncidenciaCommand(
@@ -78,7 +81,7 @@ public class ReportarIncidenciaHandlerTests
         await rutas.AddAsync(ruta);
         var evidencias = new EvidenciaStorageFake();
         var unitOfWork = new UnitOfWorkFake();
-        var handler = new ReportarIncidenciaCommandHandler(rutas, evidencias, unitOfWork);
+        var handler = new ReportarIncidenciaCommandHandler(rutas, evidencias, unitOfWork, Reloj);
 
         var parada = ruta.Paradas.Single();
         var archivoGrande = new MemoryStream(new byte[6 * 1024 * 1024]); // > 5 MB (D-09, INC-1 Opcion A)
@@ -107,7 +110,7 @@ public class ReportarIncidenciaHandlerTests
         await rutas.AddAsync(ruta);
         var evidencias = new EvidenciaStorageFake { UrlAGuardar = "https://storage.local/evidencias/incidencia-parada.jpg" };
         var unitOfWork = new UnitOfWorkFake();
-        var handler = new ReportarIncidenciaCommandHandler(rutas, evidencias, unitOfWork);
+        var handler = new ReportarIncidenciaCommandHandler(rutas, evidencias, unitOfWork, Reloj);
 
         var parada = ruta.Paradas.Single();
         var command = new ReportarIncidenciaCommand(
@@ -136,7 +139,7 @@ public class ReportarIncidenciaHandlerTests
         await rutas.AddAsync(ruta);
         var evidencias = new EvidenciaStorageFake();
         var unitOfWork = new UnitOfWorkFake();
-        var handler = new ReportarIncidenciaCommandHandler(rutas, evidencias, unitOfWork);
+        var handler = new ReportarIncidenciaCommandHandler(rutas, evidencias, unitOfWork, Reloj);
 
         var parada = ruta.Paradas.Single();
         var command = new ReportarIncidenciaCommand(
@@ -152,5 +155,28 @@ public class ReportarIncidenciaHandlerTests
         Assert.Null(parada.Constancia); // I5 (RN-16): simetrico de ConfirmarEntrega
         Assert.False(evidencias.Llamado); // sin archivo, el storage nunca se invoca
         Assert.True(unitOfWork.Committed);
+    }
+
+    [Fact]
+    public async Task Handle_con_reloj_inyectado_fecha_la_incidencia_con_ese_instante()
+    {
+        // Arrange — S21 (INC-9): the instant comes from the injected clock, never from DateTime.UtcNow
+        var ahora = new DateTimeOffset(2025, 6, 15, 18, 30, 0, TimeSpan.Zero); // 2025-06-15T18:30:00Z
+        var ruta = RutaEntregaBuilder.EnCamino();
+        var rutas = new RutaEntregaRepositoryFake();
+        await rutas.AddAsync(ruta);
+        var handler = new ReportarIncidenciaCommandHandler(
+            rutas, new EvidenciaStorageFake(), new UnitOfWorkFake(), new RelojFijo(ahora));
+
+        var parada = ruta.Paradas.Single();
+        var command = new ReportarIncidenciaCommand(
+            ruta.RutaId.Value, parada.ParadaId.Value, MotivoIncidencia.PACIENTE_AUSENTE, "No abrio la puerta", null, null);
+
+        // Act
+        await handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        Assert.Equal(ahora.UtcDateTime, parada.Incidencia!.FechaHora);
+        Assert.Equal(DateTimeKind.Utc, parada.Incidencia.FechaHora.Kind);
     }
 }

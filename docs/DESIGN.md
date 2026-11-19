@@ -920,7 +920,7 @@ Los tres se publican por Outbox (M4): el traductor de §8.3 agrega la fila a `ou
 | `constancia.tipo` | `TipoConstancia` | `ConstanciaEntrega.Tipo` — `FOTO` o `FIRMA`, string en mayúsculas |
 | `constancia.urlEvidencia` | string | `ConstanciaEntrega.UrlEvidencia` — la URL devuelta por `IEvidenciaStorage`, con la forma `/evidencias/{evidenciaId}` y servida por el endpoint autorizado de §11.7 |
 | `constancia.receptorNombre` | string | `ConstanciaEntrega.ReceptorNombre` — quién recibió el paquete |
-| `constancia.fechaHora` | datetime | `ConstanciaEntrega.FechaHora` — `DateTime.UtcNow` en el momento de confirmar |
+| `constancia.fechaHora` | datetime | `ConstanciaEntrega.FechaHora` — instante UTC del reloj inyectado (`TimeProvider`, S21) en el momento de confirmar |
 | `constancia.coordenadasConfirmacion` | `{latitud, longitud}`? | `ConstanciaEntrega.CoordenadasConfirmacion`, o `null`. **El campo existe siempre en el DTO** aunque su valor sea opcional (catálogo §5, M7) |
 
 #### `IncidenciaEntregaRegistrada` · `incidencia_entrega.registrada` — BC6 → BC1 y BC4
@@ -937,7 +937,7 @@ Los tres se publican por Outbox (M4): el traductor de §8.3 agrega la fila a `ou
 | `contratoCateringId` | guid | `ParadaEntrega.ContratoCateringId.Value` — **heredado del paquete, nunca resuelto** (I14) |
 | `motivo` | `MotivoIncidencia` | `IncidenciaEntrega.Motivo` — string en mayúsculas, **sin interpretar** |
 | `descripcion` | string | `IncidenciaEntrega.Descripcion` — texto del repartidor, obligatorio |
-| `fechaHora` | datetime | `IncidenciaEntrega.FechaHora` — `DateTime.UtcNow` al reportar |
+| `fechaHora` | datetime | `IncidenciaEntrega.FechaHora` — instante UTC del reloj inyectado (`TimeProvider`, S21) al reportar |
 | `urlFoto` | string? | `IncidenciaEntrega.UrlFoto`, o `null`. El campo existe siempre en el DTO de **ambos** consumidores |
 
 ### 9.2 Consumidos
@@ -1089,7 +1089,7 @@ El puerto expone nueve operaciones, cada una con una razón de existir:
 |---|---|---|
 | Estilo de nombres | Cada productor conserva su estilo y los consumidores toleran los dos (M7). BC6 (.NET) publica en **camelCase** con enums como **string en mayúsculas** | `JsonEventos.Opciones` (`JsonSerializerDefaults.Web` + `JsonStringEnumConverter`) |
 | Lectura | `paquetes.listos` y `contrato.cancelado` en camelCase, sin distinguir mayúsculas; `calendario.cancelado` en snake_case (`paciente_id`, `fechas_canceladas`) con `[JsonPropertyName]` | `PaquetesListosManejador`, `ContratoCanceladoManejador`, `CalendarioCanceladoManejador` |
-| Marcas temporales | En UTC. `DomainEvent.OccuredOn` de Joseco (una sola `r`) usa `DateTime.Now`, hora local, así que **ningún evento de integración lo usa**: `fechaHora` de la constancia y de la incidencia se fija con `DateTime.UtcNow` y la fila del outbox lleva `ocurrido_en` en UTC | handlers de confirmar y reportar, `OutboxIntegrationEventPublisher` |
+| Marcas temporales | En UTC. `DomainEvent.OccuredOn` de Joseco (una sola `r`) usa `DateTime.Now`, hora local, así que **ningún evento de integración lo usa**: `fechaHora` de la constancia y de la incidencia se fija con el instante UTC del `TimeProvider` inyectado (S21, INC-9) y la fila del outbox lleva `ocurrido_en` en UTC | handlers de confirmar y reportar, `OutboxIntegrationEventPublisher` |
 | Convertidor de enums | `JsonStringEnumConverter` se registra en **dos lugares independientes**: `AddJsonOptions` de `Program.cs` (HTTP) y `JsonEventos` (mensajes). Sin el primero, un cuerpo `{"estado":"POR_ASIGNAR"}` se rechazaría con 400 antes de llegar al handler | `Program.cs`, `JsonEventos.cs` |
 | Campos opcionales | Presentes con valor `null` (`coordenadasConfirmacion`, `urlFoto`): ningún campo del catálogo se omite | traductores (§8.3), tests de §15.3 |
 | Identidad del mensaje | `message_id` = `Id` de la fila de `outbox_messages` (M4); el inbox lo usa como clave (M5) | `OutboxPublisherBackgroundService`, `ProcesadorMensajeIntegracion` |
@@ -1163,7 +1163,7 @@ Todas usan `AsNoTracking()` y devuelven **DTOs, nunca entidades de dominio** (§
 - Toda lectura usa `AsNoTracking()` y devuelve **DTOs**, nunca entidades de dominio.
 - Las consultas comparan el id tipado completo, nunca `.Value` (§5.3), y los mapeos a DTO se aplican después de materializar (`QueryDtoMapper`).
 - Las consultas sobre `RutaEntrega` cargan la colección con `Include("_paradas")` por string, porque el backing field es privado.
-- Las fechas de auditoría se convierten a UTC-4 al leer (`HoraBolivia`, §14.2.5).
+- Las fechas de auditoría y la `fechaHora` de la constancia y de la incidencia se convierten a UTC-4 al leer (`HoraBolivia`, §14.2.5, INC-9). El evento publicado conserva el instante en UTC.
 - Las escrituras no usan estos handlers: pasan por el repositorio y el `UnitOfWork` (§14.4).
 
 ---
@@ -2142,7 +2142,7 @@ Proyecto `tests/Logistica.IntegrationTests`, con `WebApplicationFactory<Program>
 | **F5-Cancelaciones** | §9.2.2, I15 | `contrato.cancelado` retira la parada de la ruta `PENDIENTE` y descarta el paquete; `calendario.cancelado` que vacía la ruta la cancela y libera al repartidor | Ruta `EN_CAMINO`: no se toca y el paquete sigue `ASIGNADO` |
 | **F6-Evidencias** | §11.7, §14.2.6 | Admin y repartidor leen la evidencia → 200 con los bytes; paciente dueño → 200; la fila guarda tamaño, tipo y SHA-256; `ETag` + `Cache-Control: private`, y 304 con `If-None-Match`; incidencia con foto → 200 | Reconfirmar → 409 `I4_TRANSICION_INVALIDA` y una sola fila en `evidencias`; modificar o borrar una evidencia → lanza y la fila queda intacta; sin token → 401 `NO_AUTENTICADO`; paciente ajeno, sin claim o sondeando un id → 403 `ACCESO_DENEGADO`; rol sin acceso → 403 `ACCESO_DENEGADO`; id que no es un `Guid` → 400 `EVIDENCIA_NOMBRE_INVALIDO`; inexistente → 400 `EVIDENCIA_NO_ENCONTRADA` |
 | **F7-Errores** | §11.9, S19, S27 | — | Cuerpo inválido → 400 `SOLICITUD_INVALIDA`; id mal formado en la ruta → 400 `ID_INVALIDO`; ruta inexistente → 400 `RUTA_NO_ENCONTRADA`; path inexistente → 404 `RECURSO_NO_ENCONTRADO`; 415 `TIPO_DE_CONTENIDO_NO_SOPORTADO`; rol insuficiente o token con varios roles → 403 `ACCESO_DENEGADO`; los casos genéricos del middleware (413, 409 de concurrencia y de datos, 503, 500) con el código y el mensaje de D2.1 (`MiddlewareDeErroresTests`); ninguna entrada realista devuelve 500 |
-| **F8-Auditoria** | §14.2.5, S23 | Crear y modificar un repartidor registra ambas fechas en hora de Bolivia (`-04:00`); ruta, paradas y paquetes devuelven sus fechas de auditoría | — |
+| **F8-Auditoria** | §14.2.5, S23 | Crear y modificar un repartidor registra ambas fechas en hora de Bolivia (`-04:00`); ruta, paradas y paquetes devuelven sus fechas de auditoría; la `fechaHora` de una constancia y de una incidencia sale del reloj inyectado y se devuelve en `-04:00` (INC-9) | — |
 | **F9-Respuestas** | §11, S27 | `/health` anónimo con `{estado, componentes}` de la base y el broker; registrar repartidor, crear, optimizar, iniciar, confirmar, reportar incidencia, completar y cancelar → 200 con el recurso | Broker caído → 503 con `broker` en `NO_DISPONIBLE` |
 | **F10-OutboxAtomico** | §9, §21.2, M4 | Publicador real `OutboxIntegrationEventPublisher` (sin capturador): confirmar una entrega → 200, la parada queda `ENTREGADO` y PostgreSQL guarda una sola fila en `outbox_messages` con `routing_key` `entrega.confirmada`, el payload con `rutaId`, `paradaId`, `paqueteId` y la constancia, y `procesado_en` nulo (pendiente del relay) | Confirmar otra vez la misma parada → 409 `I4_TRANSICION_INVALIDA` y el total de filas de `outbox_messages` no cambia |
 
@@ -2347,13 +2347,12 @@ El código cita algunos de estos identificadores (`// D-09 (§19.2)` y similares
 | **D-13** | Baja (19.3) | El historial carga todas las rutas del rango y filtra en memoria, sin paginar | **Abierta.** `GetHistorialConstanciasHandler`; con un año de operación la consulta crece sin techo |
 | **D-14** | Baja (19.3) | El mapa carga Leaflet 1.9.4 desde `unpkg.com` | **Abierta, aceptada** para material de demostración: sin Internet la página responde 200 pero no se dibuja |
 
-D-03, D-10, D-12 y D-15 están cerradas y ningún código las cita: `Cancelar` (I13) y los cinco estados de ruta existen, los enums van en `SCREAMING_SNAKE_CASE`, `MarcarEnCamino()` es `internal` y el read model usa `EstadoAsignacion`.
+DV-1 (reloj de la constancia y de la incidencia) se cerró con INC-9, opción C: `TimeProvider` en los dos handlers y `fechaHora` devuelta en `-04:00`. D-03, D-10, D-12 y D-15 están cerradas y ningún código las cita: `Cancelar` (I13) y los cinco estados de ruta existen, los enums van en `SCREAMING_SNAKE_CASE`, `MarcarEnCamino()` es `internal` y el read model usa `EstadoAsignacion`.
 
 ### 19.5 Desviaciones vigentes
 
 | # | Qué dice la regla o el documento | Qué hace el código | Acción |
 |---|---|---|---|
-| **DV-1** | S21: el reloj es inyectable (`TimeProvider`), nunca `DateTime.Now`/`UtcNow` dentro de la lógica | `ConfirmarEntregaCommandHandler` y `ReportarIncidenciaCommandHandler` fijan `fechaHora` de la constancia y de la incidencia con `DateTime.UtcNow`; el `TimeProvider` solo lo usa la auditoría (S23) | Sin decidir. Se registra como contradicción; no se corrige sin decisión del usuario |
 | **DV-2** | D6: ningún dato faltante se completa con un valor inventado (coordenadas por defecto) | `paquetes.listos` puede llegar con las coordenadas del centro de Santa Cruz que pone ms-produccion-alimentos (§21.7) | Excepción aceptada: LOG-INC-4, opción C (`../../../REGLAS-MINIMAS.md` §7) |
 
 ---
@@ -2442,7 +2441,7 @@ Qué hace BC6 con cada evento consumido está en §9.2; la serialización (camel
 
 - `TimeProvider.System` se registra en `DependencyInjection.cs`; los tests lo reemplazan por un reloj fijo.
 - Las fechas de creación y modificación las fija `Auditoria.Aplicar` desde `LogisticaDbContext`, nunca el handler, y se devuelven en UTC-4 con `-04:00` (`HoraBolivia`, §14.2.5). Lo prueba F8-Auditoria.
-- Excepción vigente: la `fechaHora` de la constancia y de la incidencia sale de `DateTime.UtcNow` en el handler (DV-1, §19.5).
+- La `fechaHora` de la constancia y de la incidencia sale del `TimeProvider` inyectado en el handler y se devuelve en `-04:00` (INC-9, opción C). Lo prueba F8-Auditoria.
 
 ### 21.7 Coordenadas de `paquetes.listos`
 

@@ -7,5 +7,5 @@ public sealed record ConstanciaEntregaDto(
     TipoConstancia Tipo,
     string UrlEvidencia,
     string ReceptorNombre,
-    DateTime FechaHora,
+    DateTimeOffset FechaHora, // returned at UTC-4 (S23, INC-9)
     CoordenadasDto? CoordenadasConfirmacion);

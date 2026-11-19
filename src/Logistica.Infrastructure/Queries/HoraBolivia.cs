@@ -7,4 +7,9 @@ internal static class HoraBolivia
     private static readonly TimeSpan Desfase = TimeSpan.FromHours(-4);
 
     public static DateTimeOffset De(DateTimeOffset instante) => instante.ToOffset(Desfase);
+
+    // Constancia and incidencia instants are stored as UTC DateTime (timestamptz). The kind is
+    // fixed explicitly so an Unspecified value is never read as server local time (INC-9).
+    public static DateTimeOffset De(DateTime instanteUtc) =>
+        De(new DateTimeOffset(DateTime.SpecifyKind(instanteUtc, DateTimeKind.Utc)));
 }

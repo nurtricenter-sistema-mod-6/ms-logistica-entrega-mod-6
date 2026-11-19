@@ -117,7 +117,7 @@ internal static class QueryDtoMapper
                 constancia.Tipo,
                 constancia.UrlEvidencia,
                 constancia.ReceptorNombre,
-                constancia.FechaHora,
+                HoraBolivia.De(constancia.FechaHora),
                 constancia.CoordenadasConfirmacion is null
                     ? null
                     : new CoordenadasDto(constancia.CoordenadasConfirmacion.Latitud, constancia.CoordenadasConfirmacion.Longitud));
@@ -125,5 +125,5 @@ internal static class QueryDtoMapper
     private static IncidenciaEntregaDto? ToIncidenciaDto(IncidenciaEntrega? incidencia) =>
         incidencia is null
             ? null
-            : new IncidenciaEntregaDto(incidencia.Motivo, incidencia.Descripcion, incidencia.FechaHora, incidencia.UrlFoto);
+            : new IncidenciaEntregaDto(incidencia.Motivo, incidencia.Descripcion, HoraBolivia.De(incidencia.FechaHora), incidencia.UrlFoto);
 }

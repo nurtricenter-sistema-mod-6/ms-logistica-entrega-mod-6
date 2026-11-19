@@ -13,7 +13,8 @@ namespace Logistica.Application.Rutas.ConfirmarEntrega;
 internal sealed class ConfirmarEntregaCommandHandler(
     IRutaEntregaRepository rutas,
     IEvidenciaStorage evidencias,
-    IUnitOfWork unitOfWork)
+    IUnitOfWork unitOfWork,
+    TimeProvider reloj)
     : IRequestHandler<ConfirmarEntregaCommand>
 {
     public async Task Handle(ConfirmarEntregaCommand request, CancellationToken cancellationToken)
@@ -39,7 +40,8 @@ internal sealed class ConfirmarEntregaCommandHandler(
             : null;
 
         var constancia = ConstanciaEntrega.Crear(
-            DateTime.UtcNow, request.Tipo, urlEvidencia, request.ReceptorNombre, coordenadasConfirmacion);
+            reloj.GetUtcNow().UtcDateTime, request.Tipo, // S21 (INC-9): injected clock
+            urlEvidencia, request.ReceptorNombre, coordenadasConfirmacion);
 
         ruta.ConfirmarEntrega(ParadaId.From(request.ParadaId), constancia); // I4, I5 en Domain
 

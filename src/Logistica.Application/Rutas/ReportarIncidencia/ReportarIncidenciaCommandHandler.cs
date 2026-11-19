@@ -13,7 +13,8 @@ namespace Logistica.Application.Rutas.ReportarIncidencia;
 internal sealed class ReportarIncidenciaCommandHandler(
     IRutaEntregaRepository rutas,
     IEvidenciaStorage evidencias,
-    IUnitOfWork unitOfWork)
+    IUnitOfWork unitOfWork,
+    TimeProvider reloj)
     : IRequestHandler<ReportarIncidenciaCommand>
 {
     public async Task Handle(ReportarIncidenciaCommand request, CancellationToken cancellationToken)
@@ -30,7 +31,8 @@ internal sealed class ReportarIncidenciaCommandHandler(
                 request.Archivo, request.ParadaId, request.NombreArchivo ?? string.Empty, cancellationToken);
         }
 
-        var incidencia = IncidenciaEntrega.Crear(DateTime.UtcNow, request.Motivo, request.Descripcion, urlFoto);
+        var incidencia = IncidenciaEntrega.Crear(
+            reloj.GetUtcNow().UtcDateTime, request.Motivo, request.Descripcion, urlFoto); // S21 (INC-9): injected clock
 
         ruta.ReportarIncidencia(ParadaId.From(request.ParadaId), incidencia); // I4, I5, I14 en Domain
 
