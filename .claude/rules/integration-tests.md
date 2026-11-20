@@ -41,7 +41,7 @@ tal como los fija la tabla de flujos de `docs/DESIGN.md` §15.4 (o la sección
 equivalente que ese documento use para enumerar los flujos de integración).
 
 **Por qué:** son los traits que permiten `dotnet test --filter Capa=Integracion` y
-distinguir un flujo de otro (`CLAUDE.md`, «Pruebas (módulo 4)»; `DESIGN.md` §15.4 —
+distinguir un flujo de otro (`CLAUDE.md`, «Pruebas»; `DESIGN.md` §15.4 —
 «cada flujo del §12 del DESIGN.md es una clase de test con
 `[Trait("Flujo", "F<n>-<nombre>")]`»).
 
@@ -91,7 +91,7 @@ en el nivel unit (reglas equivalentes a UT-08/UT-09 de `.claude/rules/unit-tests
 Nunca se afirma solo que «se publicó algo».
 
 **Por qué:** `DESIGN.md` §15.3 exige comparar exactamente contra la tabla del evento
-del catálogo (ESTADO-IMPLEMENTACION.md §5); ese mismo estándar de exhaustividad aplica cuando el evento se
+del contrato (`DESIGN.md` §9); ese mismo estándar de exhaustividad aplica cuando el evento se
 observa a través del publicador capturado en un test de integración.
 
 ## IT-08 · Determinismo
@@ -114,7 +114,7 @@ revela que el código no cumple `docs/DESIGN.md`, se deja escrito con
 Antes de registrar la incoherencia, se revisa `docs/DESIGN.md` §19: si coincide con una
 desviación `D-xx` ya documentada, la entrada la cita en vez de duplicarla.
 
-**Por qué:** `DESIGN.md` §15.8 — «un test nunca se hace pasar tocando `src/`. Si
+**Por qué:** `CLAUDE.md`, «Cómo trabajamos» — «un test nunca se hace pasar tocando `src/`. Si
 revela una contradicción con `DESIGN.md`, se aplica el protocolo de incoherencias»
 (idéntico a UT-15, aplicado aquí al nivel de integración).
 
@@ -134,8 +134,8 @@ lugar de por tipo de `src/`, que es como los agrupa `docs/DESIGN.md` §15.4.
 Ninguna aserción usa FluentAssertions ni ninguna otra librería de aserciones. Solo
 `Assert` de xUnit.
 
-**Por qué:** `CLAUDE.md`, «Pruebas (módulo 4)» — «Aserciones con `Assert` de xUnit.
-Nada de FluentAssertions (INC-S38)»: desde su versión 8, FluentAssertions es de
+**Por qué:** `CLAUDE.md`, «Pruebas» — «Aserciones con `Assert` de xUnit.
+Nada de FluentAssertions»: desde su versión 8, FluentAssertions es de
 licencia comercial.
 
 ## IT-12 · Qué no se prueba en este nivel

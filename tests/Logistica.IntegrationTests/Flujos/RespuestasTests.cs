@@ -9,7 +9,7 @@ using Microsoft.Extensions.Hosting;
 
 namespace Logistica.IntegrationTests.Flujos;
 
-// S27 (REGLAS-MINIMAS A5, H2): /health answers one JSON body with the database and the broker,
+// A5, H2: /health answers one JSON body with the database and the broker,
 // the same as every other service.
 [Trait("Capa", "Integracion")]
 [Trait("Flujo", "F9-Respuestas")]
@@ -38,7 +38,7 @@ public sealed class RespuestasTests(LogisticaWebApplicationFactory factory) : IC
     [Fact]
     public async Task Health_con_el_broker_caido_devuelve_503_con_el_componente_no_disponible()
     {
-        // Arrange: H2 (L50 #13), a static /health would mislead Consul
+        // Arrange: H2, a static /health would mislead Consul
         using var sinBroker = factory.WithWebHostBuilder(builder =>
         {
             builder.UseSetting("RabbitMq:Habilitado", "true");
@@ -60,7 +60,7 @@ public sealed class RespuestasTests(LogisticaWebApplicationFactory factory) : IC
     }
 
     // ---------------------------------------------------------------------------
-    // A5 (S27 decision (b)): a create or a command answers 200 with the resource as its GET
+    // A5: a create or a command answers 200 with the resource as its GET
     // returns it, never a bare id or an empty body.
     // ---------------------------------------------------------------------------
 

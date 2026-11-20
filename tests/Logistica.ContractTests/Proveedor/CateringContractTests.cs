@@ -10,7 +10,7 @@ namespace Logistica.ContractTests.Proveedor;
 
 // Par #11 (DESIGN.md §15.5): ms-logistica-entrega es PROVEEDOR de ms-catering, con UNA
 // interaccion (IncidenciaEntregaRegistrada). Mismo transporte y mismo shim que el par #10
-// (INC-2, opcion B; CT-02); mismo tratamiento de pacto "bootstrap" (CT-08) porque ms-catering
+// (CT-02); mismo tratamiento de pacto "bootstrap" (CT-08) porque ms-catering
 // tampoco tiene todavia su propia infraestructura de contract tests.
 [Trait("Capa", "Contrato")]
 public sealed class CateringContractTests

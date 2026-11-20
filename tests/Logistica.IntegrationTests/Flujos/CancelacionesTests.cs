@@ -7,7 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Logistica.IntegrationTests.Flujos;
 
-// §9.2.2 DESIGN.md (plan de adecuacion S15, I15): contrato.cancelado and calendario.cancelado
+// §9.2.2 DESIGN.md (I15): contrato.cancelado and calendario.cancelado
 // arrive through the broker processor and change routes and packages in the real database.
 [Trait("Capa", "Integracion")]
 [Trait("Flujo", "F5-Cancelaciones")]

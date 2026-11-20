@@ -17,7 +17,7 @@ Fuente vinculante: `docs/DESIGN.md` §5 y §6 de este microservicio, y `docs/DES
 
 ## Invariantes
 - Se comprueban dentro del agregado, antes de mutar estado.
-- Cada una cita su código en el comentario: `// P3 (RN-07)`.
+- Cada una cita su código en el comentario: `// I4 (RN-16)`.
 - Fallan lanzando `throw new DomainException(<Agregado>Errors.<Nombre>(...))` (DESIGN.md §13).
 - El catálogo de errores está en `docs/DESIGN.md` §13, con su `ErrorType` exacto.
   **Copiar el `ErrorType` de un error parecido es un bug**: un mismo código puede
@@ -46,8 +46,6 @@ Fuente vinculante: `docs/DESIGN.md` §5 y §6 de este microservicio, y `docs/DES
 - `sealed record` con validación en el factory. **No `record struct`**: los IDs tipados
   son de referencia, para que la ausencia sea `null` y no `default`.
 - Todo VO de varios campos expone `Clonar()` con copia profunda (DESIGN.md §14).
-- `Money` para todo importe. `decimal` suelto está prohibido, y `Money` valida su
-  moneda contra la lista cerrada `{ BOB, USD }` (catálogo de eventos (ESTADO-IMPLEMENTACION.md §5)).
 
 ## Eventos de dominio
 - `sealed record <Nombre> : DomainEvent` en `Domain/<Agregado>/Events/`.

@@ -12,10 +12,10 @@ namespace Logistica.ContractTests.Proveedor;
 // interacciones (EntregaConfirmada, IncidenciaEntregaRegistrada) -- es el par minimo viable de
 // la actividad ("al menos dos solicitudes... verificadas desde el provider").
 //
-// Transporte: Pact HTTP sobre el shim de solo test PactProviderHost (INC-2, opcion B; CT-02).
+// Transporte: Pact HTTP sobre el shim de solo test PactProviderHost (CT-02).
 // ms-pacientes todavia no tiene su propia infraestructura de contract tests, asi que el lado
 // consumidor de este pacto se autora AQUI, en nombre de ms-pacientes (CT-08, "bootstrap"):
-// cuando ms-pacientes implemente su propia Tarea 3, su pacto real sustituye a este sin que
+// cuando ms-pacientes publique su propio pacto, ese pacto sustituye a este sin que
 // ms-logistica-entrega necesite cambiar su lado (la verificacion de proveedor, mas abajo).
 [Trait("Capa", "Contrato")]
 public sealed class PacientesContractTests

@@ -99,7 +99,7 @@ public class TypedIdTests
     [MemberData(nameof(TiposDeId))]
     public void From_con_Guid_Empty_lanza_ID_INVALIDO_con_el_nombre_del_campo(DescriptorTypedId id)
     {
-        // Arrange: S27 (REGLAS-MINIMAS D2.1), an empty id is the generic ID_INVALIDO case,
+        // Arrange: D2.1, an empty id is the generic ID_INVALIDO case,
         // with the field name in camelCase (RutaId => rutaId)
         var guidVacio = Guid.Empty;
         var campo = char.ToLowerInvariant(id.Nombre[0]) + id.Nombre[1..];

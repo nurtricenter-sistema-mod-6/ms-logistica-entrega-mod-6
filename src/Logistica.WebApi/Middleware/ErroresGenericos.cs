@@ -1,6 +1,6 @@
 namespace Logistica.WebApi.Middleware;
 
-// S27 (REGLAS-MINIMAS §2.2, D2.1): códigos y mensajes de los casos que no son de
+// D2.1: códigos y mensajes de los casos que no son de
 // negocio, idénticos en los seis servicios y en el gateway. Ningún mensaje lleva
 // el texto de una excepción; el detalle técnico va al log.
 public sealed record ErrorGenerico(int Status, string Codigo, string Mensaje);

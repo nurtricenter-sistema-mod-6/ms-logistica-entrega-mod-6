@@ -1,4 +1,4 @@
-# bloquear-destructivos.ps1  ·  PreToolUse sobre Bash|PowerShell
+# bloquear-destructivos.ps1  -  PreToolUse sobre Bash|PowerShell
 # Bloquea comandos irreversibles antes de que se ejecuten.
 $ErrorActionPreference = 'Stop'
 $payload = [Console]::In.ReadToEnd() | ConvertFrom-Json

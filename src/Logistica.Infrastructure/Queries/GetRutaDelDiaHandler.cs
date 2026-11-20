@@ -12,7 +12,7 @@ internal sealed class GetRutaDelDiaHandler(LogisticaDbContext context) : IReques
 {
     public async Task<RutaDetalleDto> Handle(GetRutaDelDiaQuery request, CancellationToken cancellationToken)
     {
-        // §5.3, §12.5 del maestro: se tipa el guid ANTES de entrar al Where. Comparar
+        // §5.3: se tipa el guid ANTES de entrar al Where. Comparar
         // r.RepartidorId.Value == request.RepartidorId lanzaria InvalidOperationException en
         // tiempo de ejecucion contra PostgreSQL real.
         var repartidorId = RepartidorId.From(request.RepartidorId);

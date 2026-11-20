@@ -9,12 +9,12 @@ public sealed class RutaEntregaConfig : IEntityTypeConfiguration<RutaEntrega>
 {
     public void Configure(EntityTypeBuilder<RutaEntrega> builder)
     {
-        Auditoria.Configurar(builder); // S23 (§14.2.5)
+        Auditoria.Configurar(builder); // D8 (§14.2.5)
 
         builder.ToTable("rutas");
 
         builder.HasKey(r => r.Id);
-        // ValueGeneratedNever (§14.4, §12.5 del maestro): el Guid lo genera el cliente en Crear.
+        // ValueGeneratedNever (§14.4): el Guid lo genera el cliente en Crear.
         builder.Property(r => r.Id).HasColumnName("id").ValueGeneratedNever();
 
         // RutaId es una propiedad computada sobre Id (§5.3 DESIGN.md): no se persiste como columna.

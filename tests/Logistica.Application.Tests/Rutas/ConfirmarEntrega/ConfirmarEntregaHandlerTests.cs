@@ -9,10 +9,8 @@ namespace Logistica.Application.Tests.Rutas.ConfirmarEntrega;
 // MAPA §4.3 (2 filas) + §4.5 "Gap detectado" (ruta inexistente, extension no permitida, tamano
 // excedido). La unica invariante de orquestacion propia de este handler es
 // EVIDENCIA_ARCHIVO_REQUERIDO (RN-16): I4/I5 se prueban integros en Domain (§6.2). Los codigos
-// EVIDENCIA_EXTENSION_NO_PERMITIDA y EVIDENCIA_TAMANO_EXCEDIDO son la resolucion CERRADA de
-// LOG-INC-1 (../../INCOHERENCIAS.md; D-09 §19.2 Opcion A): el plan de pruebas deja constancia de que
-// no aparecen en la tabla de DESIGN.md §13.1/§13.2 porque esa tabla no se actualizo tras cerrar
-// la incoherencia; el catalogo real, tal como lo declara RutaErrors, es el que se usa aqui.
+// EVIDENCIA_EXTENSION_NO_PERMITIDA y EVIDENCIA_TAMANO_EXCEDIDO son el guard D-09 (§19.2 DESIGN.md)
+// de EvidenciaArchivoValidator.
 [Trait("Capa", "Unit")]
 public class ConfirmarEntregaHandlerTests
 {
@@ -89,7 +87,7 @@ public class ConfirmarEntregaHandlerTests
 
         // Act
         var excepcion = await Assert.ThrowsAsync<DomainException>(() =>
-            handler.Handle(command, CancellationToken.None)); // busqueda de raiz -> 400 (S27)
+            handler.Handle(command, CancellationToken.None)); // busqueda de raiz -> 400 (D2.1)
 
         // Assert
         Assert.Equal("RUTA_NO_ENCONTRADA", excepcion.Error.Code);
@@ -115,7 +113,7 @@ public class ConfirmarEntregaHandlerTests
 
         // Act
         var excepcion = await Assert.ThrowsAsync<DomainException>(() =>
-            handler.Handle(command, CancellationToken.None)); // D-09, INC-1 Opcion A (§19.2 DESIGN.md)
+            handler.Handle(command, CancellationToken.None)); // D-09 (§19.2 DESIGN.md)
 
         // Assert
         Assert.Equal("EVIDENCIA_EXTENSION_NO_PERMITIDA", excepcion.Error.Code);
@@ -137,7 +135,7 @@ public class ConfirmarEntregaHandlerTests
         var handler = new ConfirmarEntregaCommandHandler(rutas, evidencias, unitOfWork, Reloj);
 
         var parada = ruta.Paradas.Single();
-        var archivoGrande = new MemoryStream(new byte[6 * 1024 * 1024]); // > 5 MB (D-09, INC-1 Opcion A)
+        var archivoGrande = new MemoryStream(new byte[6 * 1024 * 1024]); // > 5 MB (D-09)
         var command = new ConfirmarEntregaCommand(
             ruta.RutaId.Value, parada.ParadaId.Value, TipoConstancia.FOTO, archivoGrande, "foto.jpg", "Juan Perez", null, null);
 
@@ -156,7 +154,7 @@ public class ConfirmarEntregaHandlerTests
     [Fact]
     public async Task Handle_con_reloj_inyectado_fecha_la_constancia_con_ese_instante()
     {
-        // Arrange — S21 (INC-9): the instant comes from the injected clock, never from DateTime.UtcNow
+        // Arrange — D7: the instant comes from the injected clock, never from DateTime.UtcNow
         var ahora = new DateTimeOffset(2025, 6, 15, 18, 30, 0, TimeSpan.Zero); // 2025-06-15T18:30:00Z
         var ruta = RutaEntregaBuilder.EnCamino();
         var rutas = new RutaEntregaRepositoryFake();

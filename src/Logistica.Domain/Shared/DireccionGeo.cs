@@ -56,7 +56,7 @@ public sealed record DireccionGeo
         return (decimal)distanciaKm;
     }
 
-    // Regla de owned types (§12.3 del maestro): una instancia no se comparte entre dos dueños
+    // Regla de owned types: una instancia no se comparte entre dos dueños
     public DireccionGeo Clonar() =>
         new(Calle, Zona, Ciudad, Referencia, Coordenadas.Clonar());
 

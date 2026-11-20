@@ -4,9 +4,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Logistica.Infrastructure.Persistence.Configurations;
 
-// S25 (§14.2.6 DESIGN.md): evidences live in PostgreSQL as bytea, inserted in the same
+// §14.2.6 DESIGN.md: evidences live in PostgreSQL as bytea, inserted in the same
 // SaveChanges as the constancia or incidencia that points to them. Rows are never modified,
-// so the table only carries fecha_creacion (S23).
+// so the table only carries fecha_creacion (D8).
 public sealed class EvidenciaConfig : IEntityTypeConfiguration<Evidencia>
 {
     public void Configure(EntityTypeBuilder<Evidencia> builder)

@@ -16,7 +16,7 @@ internal sealed class ProcesarPaquetesListosCommandHandler(IPaqueteRecibidoStore
     {
         foreach (var paquete in request.Contrato.Paquetes)
         {
-            // Defensa en profundidad (§9.2, §12.5 del maestro): BC5 no deberia enviarlos vacios,
+            // Defensa en profundidad (§9.2): BC5 no deberia enviarlos vacios,
             // pero BC6 los comprueba igual, ANTES de materializar los VO de dominio.
             if (paquete.PacienteId == Guid.Empty)
                 throw new DomainException(PaqueteRecibidoErrors.PacienteIdRequerido()); // I14

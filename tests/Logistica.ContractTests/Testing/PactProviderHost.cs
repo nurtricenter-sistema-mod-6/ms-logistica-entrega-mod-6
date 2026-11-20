@@ -11,8 +11,8 @@ using Microsoft.Extensions.Logging;
 
 namespace Logistica.ContractTests.Testing;
 
-// CT-02/CT-03: shim HTTP de SOLO TEST para verificar como proveedor bajo Pact HTTP (INC-2,
-// opcion B). Kestrel real en un socket TCP real -- PactNet exige eso para la verificacion
+// CT-02/CT-03: shim HTTP de SOLO TEST para verificar como proveedor bajo Pact HTTP.
+// Kestrel real en un socket TCP real -- PactNet exige eso para la verificacion
 // HTTP, no admite un TestServer en memoria de Microsoft.AspNetCore.Mvc.Testing. No define
 // ningun endpoint de produccion: los dos POST de aqui existen solo para que el verificador de
 // Pact tenga algo real que invocar. El ensamblado de MediatR se descubre con un tipo PUBLICO

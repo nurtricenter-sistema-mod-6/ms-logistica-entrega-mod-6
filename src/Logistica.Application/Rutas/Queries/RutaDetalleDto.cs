@@ -11,5 +11,5 @@ public sealed record RutaDetalleDto(
     decimal DistanciaTotalKm,
     int TiempoEstimadoMin,
     IReadOnlyCollection<ParadaDetalleDto> Paradas,
-    DateTimeOffset FechaCreacion, // S23: Bolivia time (UTC-4)
+    DateTimeOffset FechaCreacion, // D8: Bolivia time (UTC-4)
     DateTimeOffset FechaModificacion);

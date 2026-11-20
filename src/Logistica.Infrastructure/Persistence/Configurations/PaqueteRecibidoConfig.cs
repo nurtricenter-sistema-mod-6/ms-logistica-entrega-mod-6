@@ -9,7 +9,7 @@ public sealed class PaqueteRecibidoConfig : IEntityTypeConfiguration<PaqueteReci
 {
     public void Configure(EntityTypeBuilder<PaqueteRecibido> builder)
     {
-        Auditoria.Configurar(builder); // S23 (§14.2.5)
+        Auditoria.Configurar(builder); // D8 (§14.2.5)
 
         builder.ToTable("paquetes_recibidos");
 
@@ -39,7 +39,7 @@ public sealed class PaqueteRecibidoConfig : IEntityTypeConfiguration<PaqueteReci
         builder.Navigation(p => p.DireccionEntrega).IsRequired();
 
         // Etiqueta (RN-12): OwnsOne anidado a TRES niveles, columna a columna, sin jsonb — se
-        // consulta y filtra suelta (§12.4 del maestro, §14.2.4 DESIGN.md).
+        // consulta y filtra suelta (§14.2.4 DESIGN.md).
         builder.OwnsOne(p => p.Etiqueta, etiqueta =>
         {
             etiqueta.Property(e => e.PaqueteId).HasColumnName("etiqueta_paquete_id").IsRequired();

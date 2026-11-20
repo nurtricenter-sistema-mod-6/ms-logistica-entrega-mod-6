@@ -20,7 +20,7 @@ public sealed class RepartidoresController(ISender sender) : ControllerBase
             new RegistrarRepartidorCommand(request.Nombre, request.Telefono, request.TipoVehiculo, request.Placa, request.CapacidadPaquetes),
             ct);
 
-        // S27 (A5): the create answers the repartidor as the read returns it.
+        // A5: the create answers the repartidor as the read returns it.
         return Ok(await sender.Send(new GetRepartidorByIdQuery(repartidorId), ct));
     }
 

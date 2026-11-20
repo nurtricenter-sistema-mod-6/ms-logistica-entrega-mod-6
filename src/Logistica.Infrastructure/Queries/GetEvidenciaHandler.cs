@@ -9,14 +9,14 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Logistica.Infrastructure.Queries;
 
-// §11.7 DESIGN.md (INC-5): evidences are read through this authorized handler.
-// S25 (§14.2.6): they are rows of the `evidencias` table, joined to their stop for ownership.
+// §11.7 DESIGN.md: evidences are read through this authorized handler.
+// §14.2.6: they are rows of the `evidencias` table, joined to their stop for ownership.
 internal sealed class GetEvidenciaHandler(LogisticaDbContext context)
     : IRequestHandler<GetEvidenciaQuery, EvidenciaArchivoDto>
 {
     public async Task<EvidenciaArchivoDto> Handle(GetEvidenciaQuery request, CancellationToken cancellationToken)
     {
-        // INC-27 (S27, D2.1): a malformed id is the generic ID_INVALIDO, like any other route id.
+        // D2.1: a malformed id is the generic ID_INVALIDO, like any other route id.
         if (!Guid.TryParse(request.EvidenciaId, out var evidenciaId))
             throw new DomainException(SharedErrors.IdInvalido("evidenciaId"));
 

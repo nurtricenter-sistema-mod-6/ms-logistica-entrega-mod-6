@@ -42,7 +42,7 @@ public sealed record ConstanciaEntrega
         return new ConstanciaEntrega(fechaHora, tipo, urlEvidencia, receptorNombre, coordenadasConfirmacion);
     }
 
-    // Regla de owned types (§12.3 del maestro): una instancia no se comparte entre dos dueños
+    // Regla de owned types: una instancia no se comparte entre dos dueños
     public ConstanciaEntrega Clonar() =>
         new(FechaHora, Tipo, UrlEvidencia, ReceptorNombre, CoordenadasConfirmacion?.Clonar());
 }

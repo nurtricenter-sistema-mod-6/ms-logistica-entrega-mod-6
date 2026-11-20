@@ -1,11 +1,11 @@
 # ms-logistica-entrega — Diseño
 
 **BC6 — Logística de entrega** · .NET 10, EF Core 10, MediatR 12.5.0, `Joseco.DDD.Core` 1.0.2, PostgreSQL 16 · puerto host **5060** · Consul `ms-logistica` · gateway `/logistica/**`
-**Última verificación contra el código:** 2026-11-17 (rama `feat/plan-adecuacion`) · **Raíces de agregado:** `RutaEntrega`, `Repartidor` · **Prefijo de invariantes:** `I` · **Base de datos:** `logistica_db` · **Historias:** HU-37 a HU-44
+**Última verificación contra el código:** 2026-11-19 · **Raíces de agregado:** `RutaEntrega`, `Repartidor` · **Prefijo de invariantes:** `I` · **Base de datos:** `logistica_db` · **Historias:** HU-37 a HU-44
 
-Este documento describe el microservicio **tal como está hoy**: qué modela, qué garantiza, qué expone, cómo persiste, cómo se integra y cómo se prueba. La jerarquía documental es la de la raíz ([`CLAUDE.md`](../../../CLAUDE.md) §1): el `CLAUDE.md` y [`REGLAS-MINIMAS.md`](../../../REGLAS-MINIMAS.md) de la raíz, el catálogo de eventos de [`ESTADO-IMPLEMENTACION.md`](../../../ESTADO-IMPLEMENTACION.md) §5 y, por último, este documento. Lo transversal se decide en la raíz y aquí solo se describe cómo lo aplica BC6; las reglas de negocio están en [`CASO-DE-ESTUDIO.md`](../../../CASO-DE-ESTUDIO.md). Este documento recoge también las convenciones técnicas de implementación del servicio: errores y excepciones nativas en §13, persistencia en §14, lectura (CQRS) en §10, serialización de eventos en §9.5 y estrategia de pruebas en §15.
+Este documento describe el microservicio **tal como está hoy**: qué modela, qué garantiza, qué expone, cómo persiste, cómo se integra y cómo se prueba. Por encima de este documento rigen las reglas comunes del sistema (resumidas, con sus ids, en [`CLAUDE.md`](../CLAUDE.md)) y el catálogo de eventos del sistema; aquí solo se describe cómo los aplica BC6. Las reglas de negocio (RN-xx) y las historias (HU-xx) son las del caso de estudio NUR-TRICENTER. Este documento recoge también las convenciones técnicas de implementación del servicio: errores y excepciones nativas en §13, persistencia en §14, lectura (CQRS) en §10, serialización de eventos en §9.5 y estrategia de pruebas en §15.
 
-El código es la verdad (G3): donde el código se aparte de lo que aquí se especifica, la desviación queda registrada en **§19**; cada contradicción con otra fuente se registra en [`INCOHERENCIAS.md`](../../../INCOHERENCIAS.md).
+El código es la verdad (G3): donde el código se aparte de lo que aquí se especifica, la desviación queda registrada en **§19**; cada contradicción con otra fuente se registra con la skill `/incoherencia` en `INCOHERENCIAS.md`, en la raíz de este repositorio (se crea con la primera).
 
 ---
 
@@ -33,7 +33,7 @@ El código es la verdad (G3): donde el código se aparte de lo que aquí se espe
 | [18](#18-decisiones-de-diseño) | Decisiones de diseño |
 | [19](#19-desviaciones-conocidas) | Desviaciones conocidas |
 | [20](#20-fuera-de-alcance) | Fuera de alcance |
-| [21](#21-integración-del-módulo-5) | Integración del Módulo 5 (RabbitMQ, Outbox, Inbox, Gateway, Consul, JWT) |
+| [21](#21-integración-con-el-sistema) | Integración con el sistema (RabbitMQ, Outbox, Inbox, Gateway, Consul, JWT) |
 
 ---
 
@@ -41,7 +41,7 @@ El código es la verdad (G3): donde el código se aparte de lo que aquí se espe
 
 BC6 gestiona el **último eslabón de la cadena operativa**. Recibe los paquetes ya preparados y etiquetados por Producción, los agrupa en rutas asignadas a repartidores, calcula el orden del recorrido usando la geolocalización de las direcciones, y registra el **desenlace verificable** de cada entrega.
 
-Es el microservicio que responde a las **dos peticiones explícitas de mejora** del caso de estudio ([`CASO-DE-ESTUDIO.md`](../../../CASO-DE-ESTUDIO.md)). El enunciado termina con dos párrafos que son, literalmente, la especificación funcional de este contexto:
+Es el microservicio que responde a las **dos peticiones explícitas de mejora** del caso de estudio NUR-TRICENTER. El enunciado termina con dos párrafos que son, literalmente, la especificación funcional de este contexto:
 
 > «se plantea agregar la geolocalización a las direcciones y en base a eso, se pueda determinar las rutas de entrega. Asimismo, contar un mecanismo de seguimiento para contar con un respaldo de las entregas, ya que en muchas ocasiones, se han reportado de que el paciente no recibió su alimentación ya que no se tienen constancias de las entregas.»
 
@@ -60,7 +60,7 @@ El resto del microservicio existe para sostener esas dos frases.
 Esa clasificación tiene tres consecuencias concretas y verificables en el código:
 
 1. **Patrones simples y estandarizados.** Dos agregados, un read model, un algoritmo determinista de 15 líneas dentro del agregado. No hay servicios de dominio, ni factorías, ni specification objects: nada que un reemplazo futuro tuviera que reproducir.
-2. **Comunicación exclusivamente por eventos de integración** (A4, catálogo de eventos de [`ESTADO-IMPLEMENTACION.md`](../../../ESTADO-IMPLEMENTACION.md) §5). BC6 no expone su modelo interno a nadie ni consulta el de nadie. Un tercero que reemplazara este microservicio solo tendría que consumir `paquetes.listos`, `contrato.cancelado` y `calendario.cancelado` y publicar `ruta.optimizada`, `entrega.confirmada` e `incidencia_entrega.registrada` con los payloads del catálogo.
+2. **Comunicación exclusivamente por eventos de integración** (A4, el catálogo de eventos del sistema). BC6 no expone su modelo interno a nadie ni consulta el de nadie. Un tercero que reemplazara este microservicio solo tendría que consumir `paquetes.listos`, `contrato.cancelado` y `calendario.cancelado` y publicar `ruta.optimizada`, `entrega.confirmada` e `incidencia_entrega.registrada` con los payloads del catálogo.
 3. **Ninguna regla de negocio de otro contexto vive aquí.** BC6 registra el motivo de una incidencia; **no decide** si es imputable a la empresa. Esa clasificación es RN-23 y pertenece a BC4 (§9.3, §18).
 
 Es además el **único contexto que retroalimenta el flujo**: sus incidencias vuelven a BC4 para disparar la reposición de días, rompiendo la linealidad Contrato → Calendario → Producción → Entrega.
@@ -143,7 +143,7 @@ flowchart LR
     class EXT externo
 ```
 
-Los contratos de cada evento (campos, tipos, estilo de nombres y consumidores) viven en el catálogo de [`ESTADO-IMPLEMENTACION.md`](../../../ESTADO-IMPLEMENTACION.md) §5 y no se repiten aquí: esta sección y §9 dicen solo qué hace BC6 con cada uno.
+Los contratos completos de cada evento (campos, tipos, estilo de nombres y consumidores) viven en el catálogo de eventos del sistema: esta sección y §9 dicen solo qué hace BC6 con cada uno.
 
 ### 2.1 Dependencias entrantes
 
@@ -185,7 +185,7 @@ La idempotencia de I12 y el inbox (M5) son lo que hace segura la entrega *at-lea
 
 ## 3. Lenguaje ubicuo
 
-El dominio se escribe **en español**, con estos nombres exactos en clases, métodos, propiedades, eventos, códigos de error y nombres de test. No se traducen ni se abrevian (REGLAS-MINIMAS.md, grupo K).
+El dominio se escribe **en español**, con estos nombres exactos en clases, métodos, propiedades, eventos, códigos de error y nombres de test. No se traducen ni se abrevian (regla K1).
 
 ### 3.1 Términos del caso de estudio
 
@@ -210,13 +210,13 @@ El dominio se escribe **en español**, con estos nombres exactos en clases, mét
 | **Paquete Recibido** | Registro local de un paquete anunciado por Producción, a la espera de ser asignado a una ruta. Es un **read model**, no un agregado (§5.2, §9.4). |
 | **Estado de Asignación** | Situación logística de un paquete recibido: `POR_ASIGNAR` o `ASIGNADO`. Es local a BC6 y **no viaja en ningún contrato**. |
 | **Origen del recorrido** | `DireccionGeo` desde la que parte el cálculo de la ruta —la sede o el depósito—. Viaja como parámetro del comando de optimización, no como configuración (§12.4, §18). |
-| **Evidencia** | El archivo binario real —imagen de la foto o de la firma— que respalda una constancia o una incidencia. Se almacena en PostgreSQL, en la tabla `evidencias` (`bytea`, S25), y se sirve por URL autorizada; el dominio solo conoce esa URL (§9.1, §14.2.6, §18). |
+| **Evidencia** | El archivo binario real —imagen de la foto o de la firma— que respalda una constancia o una incidencia. Se almacena en PostgreSQL, en la tabla `evidencias` (`bytea`), y se sirve por URL autorizada; el dominio solo conoce esa URL (§9.1, §14.2.6, §18). |
 | **Paquete para Ruta** | Value Object de entrada al agregado (`PaqueteParaRuta`): el tipo del dominio, completo y validado, con el que `RutaEntrega.Crear` recibe cada paquete. Después de crear la ruta no queda rastro de él. |
 | **Parada Resuelta** | Parada que ya llegó a un estado terminal: `ENTREGADO` con constancia, o `NO_ENTREGADO` con incidencia. Lo determina `ParadaEntrega.EstaResuelta()`. |
 
 ### 3.3 Términos que se confunden entre sí
 
-**`ConstanciaEntrega` vs. `Evidencia`.** La constancia es el **Value Object** con los metadatos verificables: tipo, URL, receptor, fecha-hora y coordenadas. La evidencia es el **archivo binario**. Las dos viven en PostgreSQL, pero en lugares distintos: la constancia en las columnas de `paradas_entrega`; la evidencia, en su propia tabla `evidencias` (S25, §14.2.6), a la que la constancia apunta solo por URL. Confundirlas lleva al error de meter la imagen dentro del agregado, que arrastraría megabytes en cada carga de una ruta.
+**`ConstanciaEntrega` vs. `Evidencia`.** La constancia es el **Value Object** con los metadatos verificables: tipo, URL, receptor, fecha-hora y coordenadas. La evidencia es el **archivo binario**. Las dos viven en PostgreSQL, pero en lugares distintos: la constancia en las columnas de `paradas_entrega`; la evidencia, en su propia tabla `evidencias` (§14.2.6), a la que la constancia apunta solo por URL. Confundirlas lleva al error de meter la imagen dentro del agregado, que arrastraría megabytes en cada carga de una ruta.
 
 **`Estado` de la ruta vs. `Estado` de la parada.** Son dos enumeraciones distintas con un valor de nombre idéntico. `EstadoRuta.EN_CAMINO` significa que el repartidor salió; `EstadoEntrega.EN_CAMINO` significa que esa parada concreta aún no se resolvió dentro de una ruta ya iniciada. Ambas se persisten como texto en columnas llamadas `estado`, en tablas distintas.
 
@@ -505,7 +505,7 @@ También parece uno: tiene identidad (`ParadaId`), estado propio, transiciones p
 
 ### 5.3 IDs tipados
 
-Seis identificadores tipados, todos con la misma forma: `sealed record` con una propiedad `Guid Value`, constructor privado, `New()` y `From(Guid)` con validación centralizada en `TypedIdValidator.Validar`, que rechaza `Guid.Empty` con `ID_INVALIDO` y el nombre del campo (S27).
+Seis identificadores tipados, todos con la misma forma: `sealed record` con una propiedad `Guid Value`, constructor privado, `New()` y `From(Guid)` con validación centralizada en `TypedIdValidator.Validar`, que rechaza `Guid.Empty` con `ID_INVALIDO` y el nombre del campo (D2.1).
 
 | ID tipado | Envuelve | Dónde aparece | Origen del valor |
 |---|---|---|---|
@@ -710,7 +710,7 @@ Prefijo `I`. Los códigos no se reutilizan ni se renumeran.
 | **I12** | El manejador de `paquetes.listos` es idempotente: recibir el mismo `PaquetesListosParaEntrega` no duplica paquetes ni pisa su estado de asignación. Upsert por `paqueteId`. | `IPaqueteRecibidoStore.UpsertAsync` — **Infrastructure** | M6, RN-17 | — (no lanza: el duplicado se **ignora**) | — |
 | **I13** | `Cancelar` solo se admite desde `PENDIENTE` o `EN_CAMINO`, con motivo obligatorio. | `RutaEntrega.Cancelar()` — **Domain** | RN-13 | `I13_RUTA_NO_CANCELABLE`, `I13_MOTIVO_REQUERIDO` | `Conflict` → 409 / `Validation` → 400 |
 | **I14** | Toda parada conserva el `pacienteId` y el `contratoCateringId` del paquete que la originó, y ambos viajan **sin transformación** en `EntregaConfirmada` e `IncidenciaEntregaRegistrada`. | Estructuralmente en `PaqueteParaRuta` y en el constructor de `ParadaEntrega` — **Domain**. En la traducción, `PublicarEntregaConfirmadaHandler` y `PublicarIncidenciaEntregaRegistradaHandler` — **Application** | RN-16, RN-23 | `PAQUETE_RUTA_PACIENTE_ID_REQUERIDO`, `PAQUETE_RUTA_CONTRATO_CATERING_REQUERIDO` | `Validation` → 400 |
-| **I15** | Las paradas de un contrato o de una fecha cancelada solo se retiran de una ruta `PENDIENTE`, y nunca una parada resuelta. Al retirarlas la ruta deja de estar optimizada (I3), y si se queda sin paradas se cancela (I1, I13). | `RutaEntrega.RetirarParadas` — **Domain** | Caso de estudio (cancelación), plan de adecuación S15 | `I15_RUTA_NO_PENDIENTE_PARA_RETIRO`, `I15_MOTIVO_REQUERIDO` | `Conflict` → 409 / `Validation` → 400 |
+| **I15** | Las paradas de un contrato o de una fecha cancelada solo se retiran de una ruta `PENDIENTE`, y nunca una parada resuelta. Al retirarlas la ruta deja de estar optimizada (I3), y si se queda sin paradas se cancela (I1, I13). | `RutaEntrega.RetirarParadas` — **Domain** | Caso de estudio (cancelación) | `I15_RUTA_NO_PENDIENTE_PARA_RETIRO`, `I15_MOTIVO_REQUERIDO` | `Conflict` → 409 / `Validation` → 400 |
 
 ### 6.2 Qué invariantes son de orquestación
 
@@ -855,7 +855,7 @@ Reaccionan a eventos de dominio vía `INotificationHandler<T>`, **no desde los h
 
 `CompletarRutaCommandHandler` y `CancelarRutaCommandHandler` **solo transicionan el estado de la ruta**. La liberación del repartidor y la reposición de los paquetes son **consecuencias del hecho, no del comando**: si mañana una ruta se cancelara desde otro camino —un job de expiración nocturno, por ejemplo—, las consecuencias seguirían ocurriendo sin duplicar una línea de código.
 
-Las dos políticas de liberación lanzan `REPARTIDOR_NO_ENCONTRADO` si el repartidor de la ruta ya no existe. Es `ErrorType.NotFound` y por tanto 400 (S27), aunque el cliente no haya pedido ese repartidor: es una referencia interna que el sistema debería garantizar, y el diseño prefiere **fallar ruidosamente** antes que dejar a un repartidor inexistente marcado como ocupado para siempre.
+Las dos políticas de liberación lanzan `REPARTIDOR_NO_ENCONTRADO` si el repartidor de la ruta ya no existe. Es `ErrorType.NotFound` y por tanto 400 (D2.1), aunque el cliente no haya pedido ese repartidor: es una referencia interna que el sistema debería garantizar, y el diseño prefiere **fallar ruidosamente** antes que dejar a un repartidor inexistente marcado como ocupado para siempre.
 
 **Orden de `CommitAsync` (§14.4).** Las tres políticas se ejecutan **antes** de `SaveChangesAsync`. Las dos de liberación mutan una entidad `Repartidor` que el mismo `DbContext` ya está trackeando, de modo que su cambio entra en el mismo `SaveChanges` y la transacción es atómica: no existe un instante en el que la ruta esté completada y el repartidor siga ocupado.
 
@@ -883,7 +883,7 @@ La traducción **aplana los tipos del dominio a primitivos y DTO** —`RutaId` �
 
 ## 9. Integración con otros contextos
 
-Los contratos de cada evento —campos, tipos, estilo de nombres y consumidores— viven en el catálogo de eventos de [`ESTADO-IMPLEMENTACION.md`](../../../ESTADO-IMPLEMENTACION.md) §5 (G1, G2) y **no se repiten aquí**: esta sección dice qué hace BC6 con cada evento (de dónde sale cada campo que publica, qué hace con el que consume, cómo se hace idempotente). La topología del broker, el outbox y el inbox están en §21 y la serialización en §9.5.
+Los contratos completos de cada evento —campos, tipos, estilo de nombres y consumidores— viven en el catálogo de eventos del sistema (G2: un contrato cambia primero en el catálogo, después en el productor y por último en los consumidores): esta sección dice qué hace BC6 con cada evento (de dónde sale cada campo que publica, qué hace con el que consume, cómo se hace idempotente). La topología del broker, el outbox y el inbox están en §21 y la serialización en §9.5.
 
 ### 9.1 Publicados
 
@@ -908,7 +908,7 @@ Los tres se publican por Outbox (M4): el traductor de §8.3 agrega la fila a `ou
 
 #### `EntregaConfirmada` · `entrega.confirmada` — BC6 → sin consumidor con efecto (informativo, M8; BC1 solo lo registra en log)
 
-**Cuándo se publica exactamente:** cuando `RutaEntrega.ConfirmarEntrega(paradaId, constancia)` completa con éxito, es decir, después de que la ruta haya verificado que está `EN_CAMINO` (I4), la parada haya verificado que no está resuelta (I4) y haya asignado la constancia anulando la incidencia (I5). **Nunca se publica una entrega sin evidencia**: la fila de `evidencias` se inserta en el mismo `SaveChanges` que la constancia y que el outbox del evento, así que o se guardan las tres cosas o ninguna (§12.2, S25).
+**Cuándo se publica exactamente:** cuando `RutaEntrega.ConfirmarEntrega(paradaId, constancia)` completa con éxito, es decir, después de que la ruta haya verificado que está `EN_CAMINO` (I4), la parada haya verificado que no está resuelta (I4) y haya asignado la constancia anulando la incidencia (I5). **Nunca se publica una entrega sin evidencia**: la fila de `evidencias` se inserta en el mismo `SaveChanges` que la constancia y que el outbox del evento, así que o se guardan las tres cosas o ninguna (§12.2).
 
 | Campo | Tipo | De dónde sale |
 |---|---|---|
@@ -920,7 +920,7 @@ Los tres se publican por Outbox (M4): el traductor de §8.3 agrega la fila a `ou
 | `constancia.tipo` | `TipoConstancia` | `ConstanciaEntrega.Tipo` — `FOTO` o `FIRMA`, string en mayúsculas |
 | `constancia.urlEvidencia` | string | `ConstanciaEntrega.UrlEvidencia` — la URL devuelta por `IEvidenciaStorage`, con la forma `/evidencias/{evidenciaId}` y servida por el endpoint autorizado de §11.7 |
 | `constancia.receptorNombre` | string | `ConstanciaEntrega.ReceptorNombre` — quién recibió el paquete |
-| `constancia.fechaHora` | datetime | `ConstanciaEntrega.FechaHora` — instante UTC del reloj inyectado (`TimeProvider`, S21) en el momento de confirmar |
+| `constancia.fechaHora` | datetime | `ConstanciaEntrega.FechaHora` — instante UTC del reloj inyectado (`TimeProvider`, D7) en el momento de confirmar |
 | `constancia.coordenadasConfirmacion` | `{latitud, longitud}`? | `ConstanciaEntrega.CoordenadasConfirmacion`, o `null`. **El campo existe siempre en el DTO** aunque su valor sea opcional (catálogo §5, M7) |
 
 #### `IncidenciaEntregaRegistrada` · `incidencia_entrega.registrada` — BC6 → BC4 (BC1 solo lo registra en log)
@@ -937,7 +937,7 @@ Los tres se publican por Outbox (M4): el traductor de §8.3 agrega la fila a `ou
 | `contratoCateringId` | guid | `ParadaEntrega.ContratoCateringId.Value` — **heredado del paquete, nunca resuelto** (I14) |
 | `motivo` | `MotivoIncidencia` | `IncidenciaEntrega.Motivo` — string en mayúsculas, **sin interpretar** |
 | `descripcion` | string | `IncidenciaEntrega.Descripcion` — texto del repartidor, obligatorio |
-| `fechaHora` | datetime | `IncidenciaEntrega.FechaHora` — instante UTC del reloj inyectado (`TimeProvider`, S21) al reportar |
+| `fechaHora` | datetime | `IncidenciaEntrega.FechaHora` — instante UTC del reloj inyectado (`TimeProvider`, D7) al reportar |
 | `urlFoto` | string? | `IncidenciaEntrega.UrlFoto`, o `null`. El campo existe siempre en el DTO de **ambos** consumidores |
 
 ### 9.2 Consumidos
@@ -994,13 +994,13 @@ Los tres se publican por Outbox (M4): el traductor de §8.3 agrega la fila a `ou
 5. Construye un `PaqueteRecibido` con `FechaEntrega` tomada de la **raíz** del evento y `Estado = POR_ASIGNAR`.
 6. Invoca `IPaqueteRecibidoStore.UpsertAsync`, que aplica I12.
 
-**Qué rechaza.** `pacienteId` o `contratoCateringId` vacíos, coordenadas fuera de rango (`COORDENADAS_*`), dirección con calle, zona o ciudad vacías (`DIRECCION_*`): el handler lanza `DomainException` con el código del catálogo (§13), la transacción del inbox se revierte y el mensaje va **directo a la DLQ**, sin reintento: un payload que viola una regla de negocio incumple el contrato y reintentarlo fallaría igual (M3, INC-28). Lo mismo pasa con un cuerpo que no deserializa (`JsonException`). Solo un error transitorio (base o broker) se reintenta una vez antes de la DLQ. Que BC5 los envíe siempre correctos **no exime a BC6 de comprobarlo** (defensa en profundidad): es la misma razón por la que todos los manejadores son idempotentes (M6).
+**Qué rechaza.** `pacienteId` o `contratoCateringId` vacíos, coordenadas fuera de rango (`COORDENADAS_*`), dirección con calle, zona o ciudad vacías (`DIRECCION_*`): el handler lanza `DomainException` con el código del catálogo (§13), la transacción del inbox se revierte y el mensaje va **directo a la DLQ**, sin reintento: un payload que viola una regla de negocio incumple el contrato y reintentarlo fallaría igual (M3). Lo mismo pasa con un cuerpo que no deserializa (`JsonException`). Solo un error transitorio (base o broker) se reintenta una vez antes de la DLQ. Que BC5 los envíe siempre correctos **no exime a BC6 de comprobarlo** (defensa en profundidad): es la misma razón por la que todos los manejadores son idempotentes (M6).
 
-**Un lote se procesa paquete a paquete dentro de una sola transacción.** Los ya conocidos se ignoran, los nuevos se insertan; un reenvío parcial —el mismo lote más un paquete añadido— converge al estado correcto. La validación se aplica por paquete: un `pacienteId` vacío en el tercer elemento hace fallar el mensaje, la transacción del inbox revierte también los dos primeros y el mensaje va directo a la DLQ (INC-28). El reenvío completo del lote corregido es idempotente.
+**Un lote se procesa paquete a paquete dentro de una sola transacción.** Los ya conocidos se ignoran, los nuevos se insertan; un reenvío parcial —el mismo lote más un paquete añadido— converge al estado correcto. La validación se aplica por paquete: un `pacienteId` vacío en el tercer elemento hace fallar el mensaje, la transacción del inbox revierte también los dos primeros y el mensaje va directo a la DLQ. El reenvío completo del lote corregido es idempotente.
 
-#### 9.2.2 `contrato.cancelado` y `calendario.cancelado` — plan de adecuación S15
+#### 9.2.2 `contrato.cancelado` y `calendario.cancelado`
 
-Son eventos publicados por BC3 y BC4 (catálogo de eventos, [`ESTADO-IMPLEMENTACION.md`](../../../ESTADO-IMPLEMENTACION.md) §5) que BC6 consume desde el plan de adecuación (S15). Cada productor mantiene su estilo de nombres y BC6 **acepta los dos** (M7, INC-36): `PayloadIntegracion.Deserializar` (Application/Abstractions) pasa los nombres de snake_case a camelCase y lee sin distinguir mayúsculas, así que `contrato_id` y `contratoId`, o `paciente_id` y `pacienteId`, se leen igual.
+Son eventos publicados por BC3 y BC4 (el catálogo de eventos del sistema) que BC6 consume para no entregar lo cancelado. Cada productor mantiene su estilo de nombres y BC6 **acepta los dos** (M7): `PayloadIntegracion.Deserializar` (Application/Abstractions) pasa los nombres de snake_case a camelCase y lee sin distinguir mayúsculas, así que `contrato_id` y `contratoId`, o `paciente_id` y `pacienteId`, se leen igual.
 
 | Routing key | Productor | Campos que lee BC6 | Qué retira |
 |---|---|---|---|
@@ -1089,7 +1089,7 @@ El puerto expone nueve operaciones, cada una con una razón de existir:
 |---|---|---|
 | Estilo de nombres | Cada productor conserva su estilo y los consumidores toleran los dos (M7). BC6 (.NET) publica en **camelCase** con enums como **string en mayúsculas** | `JsonEventos.Opciones` (`JsonSerializerDefaults.Web` + `JsonStringEnumConverter`) |
 | Lectura | `paquetes.listos` y `contrato.cancelado` en camelCase, sin distinguir mayúsculas; `calendario.cancelado` en snake_case (`paciente_id`, `fechas_canceladas`) con `[JsonPropertyName]` | `PaquetesListosManejador`, `ContratoCanceladoManejador`, `CalendarioCanceladoManejador` |
-| Marcas temporales | En UTC. `DomainEvent.OccuredOn` de Joseco (una sola `r`) usa `DateTime.Now`, hora local, así que **ningún evento de integración lo usa**: `fechaHora` de la constancia y de la incidencia se fija con el instante UTC del `TimeProvider` inyectado (S21, INC-9) y la fila del outbox lleva `ocurrido_en` en UTC | handlers de confirmar y reportar, `OutboxIntegrationEventPublisher` |
+| Marcas temporales | En UTC. `DomainEvent.OccuredOn` de Joseco (una sola `r`) usa `DateTime.Now`, hora local, así que **ningún evento de integración lo usa**: `fechaHora` de la constancia y de la incidencia se fija con el instante UTC del `TimeProvider` inyectado (D7) y la fila del outbox lleva `ocurrido_en` en UTC | handlers de confirmar y reportar, `OutboxIntegrationEventPublisher` |
 | Convertidor de enums | `JsonStringEnumConverter` se registra en **dos lugares independientes**: `AddJsonOptions` de `Program.cs` (HTTP) y `JsonEventos` (mensajes). Sin el primero, un cuerpo `{"estado":"POR_ASIGNAR"}` se rechazaría con 400 antes de llegar al handler | `Program.cs`, `JsonEventos.cs` |
 | Campos opcionales | Presentes con valor `null` (`coordenadasConfirmacion`, `urlFoto`): ningún campo del catálogo se omite | traductores (§8.3), tests de §15.3 |
 | Identidad del mensaje | `message_id` = `Id` de la fila de `outbox_messages` (M4); el inbox lo usa como clave (M5) | `OutboxPublisherBackgroundService`, `ProcesadorMensajeIntegracion` |
@@ -1106,7 +1106,7 @@ Una **carpeta por caso de uso** en `Application`, con el Command y su Handler ju
 |---|---|---|---|---|---|
 | `RegistrarRepartidorCommand` | `RegistrarRepartidorCommandHandler` | `Repartidor` (crea) | soporte | Ninguna de orquestación: las validaciones son del constructor de `Repartidor` y de `Vehiculo` | — |
 | `ProcesarPaquetesListosCommand` | `ProcesarPaquetesListosCommandHandler` | **Ninguno** — read model | integración | Obligatoriedad de `pacienteId` y `contratoCateringId`; delega **I12** en el store | — |
-| `RetirarEntregasCanceladasCommand` | `RetirarEntregasCanceladasCommandHandler` | Read model + `RutaEntrega` (retira paradas) | integración (S15) | Delega **I15** en el agregado; idempotente (§9.2.2) | `ParadasRetiradas`, y `RutaCancelada` si la ruta queda vacía |
+| `RetirarEntregasCanceladasCommand` | `RetirarEntregasCanceladasCommandHandler` | Read model + `RutaEntrega` (retira paradas) | integración | Delega **I15** en el agregado; idempotente (§9.2.2) | `ParadasRetiradas`, y `RutaCancelada` si la ruta queda vacía |
 | `CrearRutaCommand` | `CrearRutaCommandHandler` | `RutaEntrega` (crea) + `Repartidor` (muta) | HU-37 | **I2** (capacidad), **I9**, **I10**, **I11**. Delega I1 e I14 en el dominio | `RutaCreada` |
 | `OptimizarRutaCommand` | `OptimizarRutaCommandHandler` | `RutaEntrega` | HU-38 | Ninguna: I3 e I8 viven íntegras en el agregado | `RutaOptimizadaGenerada` |
 | `IniciarRutaCommand` | `IniciarRutaCommandHandler` | `RutaEntrega` | HU-39 | Ninguna: I3 vive en el agregado | `RutaIniciada` |
@@ -1115,7 +1115,7 @@ Una **carpeta por caso de uso** en `Application`, con el Command y su Handler ju
 | `CompletarRutaCommand` | `CompletarRutaCommandHandler` | `RutaEntrega` | cierre de HU-39 | Ninguna: I6 e I7 en el agregado; **I11 por política** | `RutaCompletada` |
 | `CancelarRutaCommand` | `CancelarRutaCommandHandler` | `RutaEntrega` | soporte | Ninguna: I13 en el agregado; **I9 e I11 por políticas** | `RutaCancelada` |
 
-Cada handler resuelve su agregado por repositorio y lanza `RUTA_NO_ENCONTRADA` o `REPARTIDOR_NO_ENCONTRADO` —ambos `NotFound` → 400 (S27)— si no existe, invoca **un único método del agregado** y confirma con `IUnitOfWork.CommitAsync`. Los comandos son `internal sealed record`: no forman parte de la API pública del ensamblado, se envían por MediatR desde el controller del mismo proceso.
+Cada handler resuelve su agregado por repositorio y lanza `RUTA_NO_ENCONTRADA` o `REPARTIDOR_NO_ENCONTRADO` —ambos `NotFound` → 400 (D2.1)— si no existe, invoca **un único método del agregado** y confirma con `IUnitOfWork.CommitAsync`. Los comandos son `internal sealed record`: no forman parte de la API pública del ensamblado, se envían por MediatR desde el controller del mismo proceso.
 
 **Entradas de los comandos que merecen comentario:**
 
@@ -1141,7 +1141,7 @@ Todas usan `AsNoTracking()` y devuelven **DTOs, nunca entidades de dominio** (§
 
 **Composición de los DTO principales:**
 
-- `RutaDetalleDto`: `RutaId`, `RepartidorId`, `Fecha`, `Estado`, `Optimizada`, `DistanciaTotalKm`, `TiempoEstimadoMin`, `Paradas[]`, `FechaCreacion`, `FechaModificacion` (S23, §14.2.5).
+- `RutaDetalleDto`: `RutaId`, `RepartidorId`, `Fecha`, `Estado`, `Optimizada`, `DistanciaTotalKm`, `TiempoEstimadoMin`, `Paradas[]`, `FechaCreacion`, `FechaModificacion` (D8, §14.2.5).
 - `ParadaDetalleDto`: `ParadaId`, `Orden`, `PaqueteId`, `PacienteId`, `PacienteNombre`, `DireccionEntrega` (`DireccionGeoDto`), `Estado`, `Constancia?` (`ConstanciaEntregaDto`), `Incidencia?` (`IncidenciaEntregaDto`), `FechaCreacion`, `FechaModificacion`.
 - `RepartidorDto` y `PaqueteRecibidoDto` llevan también `FechaCreacion` y `FechaModificacion`.
 - `HistorialConstanciaDto`: `RutaId`, `ParadaId`, `PaqueteId`, `PacienteId`, `PacienteNombre`, `Fecha`, `Estado`, `Constancia?`, `Incidencia?`.
@@ -1163,16 +1163,16 @@ Todas usan `AsNoTracking()` y devuelven **DTOs, nunca entidades de dominio** (§
 - Toda lectura usa `AsNoTracking()` y devuelve **DTOs**, nunca entidades de dominio.
 - Las consultas comparan el id tipado completo, nunca `.Value` (§5.3), y los mapeos a DTO se aplican después de materializar (`QueryDtoMapper`).
 - Las consultas sobre `RutaEntrega` cargan la colección con `Include("_paradas")` por string, porque el backing field es privado.
-- Las fechas de auditoría y la `fechaHora` de la constancia y de la incidencia se convierten a UTC-4 al leer (`HoraBolivia`, §14.2.5, INC-9). El evento publicado conserva el instante en UTC.
+- Las fechas de auditoría y la `fechaHora` de la constancia y de la incidencia se convierten a UTC-4 al leer (`HoraBolivia`, §14.2.5, D8). El evento publicado conserva el instante en UTC.
 - Las escrituras no usan estos handlers: pasan por el repositorio y el `UnitOfWork` (§14.4).
 
 ---
 
 ## 11. API REST
 
-Convenciones comunes (REGLAS-MINIMAS A5, S27): controllers **finos** —arman el command o la query, lo envían por MediatR y devuelven el resultado—, rutas en plural y minúsculas, y el happy path responde siempre **`200 OK`, incluidos los POST de creación**. Los códigos distintos de 200 los produce **exclusivamente** el middleware al traducir un `DomainException` (§13). No hay CORS configurado.
+Convenciones comunes (A5, D2.1): controllers **finos** —arman el command o la query, lo envían por MediatR y devuelven el resultado—, rutas en plural y minúsculas, y el happy path responde siempre **`200 OK`, incluidos los POST de creación**. Los códigos distintos de 200 los produce **exclusivamente** el middleware al traducir un `DomainException` (§13). No hay CORS configurado.
 
-**Estándar común de respuestas (S27, REGLAS-MINIMAS A5, D2, D2.1).** Toda escritura responde **200 con el recurso tal como lo devuelve su lectura**: registrar un repartidor devuelve `RepartidorDto`, y crear una ruta y cada comando sobre ella o sobre sus paradas devuelven `RutaDetalleDto`, nunca un id suelto ni un cuerpo vacío. Toda respuesta es JSON en camelCase, salvo dos excepciones documentadas: el archivo de una evidencia (§11.7) y el mapa HTML (§11.3). Un id con buen formato que no existe responde **400** con el código de su entidad (`RUTA_NO_ENCONTRADA`, `REPARTIDOR_NO_ENCONTRADO`, `EVIDENCIA_NO_ENCONTRADA`); el **404** queda solo para un path que no existe (`RECURSO_NO_ENCONTRADO`). Las rutas no llevan restricciones `:guid` (T31): un id mal formado en la ruta o en la query es **400** `ID_INVALIDO`.
+**Estándar común de respuestas (A5, D2, D2.1).** Toda escritura responde **200 con el recurso tal como lo devuelve su lectura**: registrar un repartidor devuelve `RepartidorDto`, y crear una ruta y cada comando sobre ella o sobre sus paradas devuelven `RutaDetalleDto`, nunca un id suelto ni un cuerpo vacío. Toda respuesta es JSON en camelCase, salvo dos excepciones documentadas: el archivo de una evidencia (§11.7) y el mapa HTML (§11.3). Un id con buen formato que no existe responde **400** con el código de su entidad (`RUTA_NO_ENCONTRADA`, `REPARTIDOR_NO_ENCONTRADO`, `EVIDENCIA_NO_ENCONTRADA`); el **404** queda solo para un path que no existe (`RECURSO_NO_ENCONTRADO`). Las rutas no llevan restricciones `:guid`: un id mal formado en la ruta o en la query es **400** `ID_INVALIDO`.
 
 **Autenticación y roles (S2, S3, S8).** El JWT lo emite el gateway y cada servicio lo vuelve a validar; la `FallbackPolicy` exige un usuario autenticado en todo endpoint salvo `GET /health`. El rol viaja en el claim `rol` y un token con más de un `rol` se queda sin roles (403).
 
@@ -1224,7 +1224,7 @@ El repartidor **nace disponible**. El parámetro `disponibles` es opcional: omit
 
 ### 11.4 Paradas — `ParadasController`
 
-Ruta base `api/rutas/{rutaId}/paradas/{paradaId}`, sin restricciones `:guid` (T31): un id mal formado es **400** `ID_INVALIDO`. Son los **dos únicos endpoints `multipart/form-data`** del microservicio; todos los demás son JSON.
+Ruta base `api/rutas/{rutaId}/paradas/{paradaId}`, sin restricciones `:guid`: un id mal formado es **400** `ID_INVALIDO`. Son los **dos únicos endpoints `multipart/form-data`** del microservicio; todos los demás son JSON.
 
 | Método | Ruta | Cuerpo (`multipart/form-data`) | Respuesta 200 | Errores posibles |
 |---|---|---|---|---|
@@ -1256,7 +1256,7 @@ Es HU-42. Devuelve el estado en vivo: ruta, repartidor, parada, paquete, nombre 
 
 Es HU-44 y la respuesta operativa a un reclamo. `desde` y `hasta` son obligatorias; `pacienteId` y `pacienteNombre` son filtros opcionales (§10.2).
 
-### 11.7 Evidencias — `EvidenciasController` (S5, S25)
+### 11.7 Evidencias — `EvidenciasController` (S5)
 
 | Método | Ruta | Roles | Respuesta 200 | Errores posibles |
 |---|---|---|---|---|
@@ -1264,13 +1264,13 @@ Es HU-44 y la respuesta operativa a un reclamo. `desde` y `hasta` son obligatori
 
 Las fotos y firmas son datos personales del paciente y son la constancia ante un reclamo (RN-16), así que **no se sirven como archivos estáticos públicos** (`UseStaticFiles` no aplica autorización): se sirven por un endpoint autorizado con **la URL** que devuelve `IEvidenciaStorage`, `/evidencias/{evidenciaId}`, que es la que viaja en `constancia.urlEvidencia` y en `incidencia.urlFoto` de los eventos de integración.
 
-- **Identificador.** `evidenciaId` es el `Guid` de la fila de `evidencias` (§14.2.6) y se convierte con `TryParse`. Cualquier otro texto es **400** `ID_INVALIDO` («El identificador 'evidenciaId' no tiene un formato válido.»), el código genérico de D2.1, igual que cualquier otro id mal formado en la ruta (S27, INC-27).
-- **Pertenencia del paciente.** El rol `paciente` solo ve la evidencia si la parada a la que pertenece (`evidencias.parada_id`) es suya: su claim `paciente_id` debe ser igual al `PacienteId` de la parada. Si el token de paciente no trae `paciente_id`, o la parada es de otro paciente, responde **403** `ACCESO_DENEGADO`, el mismo código y mensaje que un rol sin permiso (S26, T31): un 403 no dice qué regla lo denegó. El claim lo emite el gateway (plan de adecuación, P6).
-- **Inexistente.** Si no existe la evidencia o su parada, **400** `EVIDENCIA_NO_ENCONTRADA` (S27: el 404 es solo para un path inexistente). Para el rol `paciente` se comprueba primero la pertenencia, así que no se puede sondear qué evidencias existen.
+- **Identificador.** `evidenciaId` es el `Guid` de la fila de `evidencias` (§14.2.6) y se convierte con `TryParse`. Cualquier otro texto es **400** `ID_INVALIDO` («El identificador 'evidenciaId' no tiene un formato válido.»), el código genérico de D2.1, igual que cualquier otro id mal formado en la ruta.
+- **Pertenencia del paciente.** El rol `paciente` solo ve la evidencia si la parada a la que pertenece (`evidencias.parada_id`) es suya: su claim `paciente_id` debe ser igual al `PacienteId` de la parada. Si el token de paciente no trae `paciente_id`, o la parada es de otro paciente, responde **403** `ACCESO_DENEGADO`, el mismo código y mensaje que un rol sin permiso (D2.1): un 403 no dice qué regla lo denegó. El claim lo emite el gateway (S4).
+- **Inexistente.** Si no existe la evidencia o su parada, **400** `EVIDENCIA_NO_ENCONTRADA` (D2.1: el 404 es solo para un path inexistente). Para el rol `paciente` se comprueba primero la pertenencia, así que no se puede sondear qué evidencias existen.
 - **Caché.** La fila es inmutable, así que su SHA-256 es un `ETag` fuerte: el navegador revalida con `If-None-Match` y recibe **304** sin volver a descargar la imagen. `Cache-Control: private` impide que un proxy compartido guarde un dato personal.
 - **Dos lecturas.** El handler lee primero los metadatos y el `paciente_id` de la parada, sin el contenido; solo si el acceso está permitido carga los bytes. Una petición denegada nunca saca la imagen de la base.
 
-**No hay carpeta de evidencias en disco** (S25): `docker-compose.yml` no monta ningún volumen para ellas; viven en PostgreSQL.
+**No hay carpeta de evidencias en disco**: `docker-compose.yml` no monta ningún volumen para ellas; viven en PostgreSQL.
 
 ### 11.8 Integración entrante — sin endpoint HTTP
 
@@ -1291,19 +1291,19 @@ La traducción de `Error.Type` a HTTP:
 | `ErrorType` | HTTP |
 |---|---|
 | `Validation`, `Failure` | 400 |
-| `NotFound` | **400** (S27: el 404 es solo para un path inexistente) |
+| `NotFound` | **400** (D2.1: el 404 es solo para un path inexistente) |
 | `Conflict` | 409 |
 | `Problem` | 409 (no se usa en BC6; nunca 422) |
 
-**Regla común S19: ninguna entrada realista del cliente produce un 500, y todo error lleva `{codigo, mensaje}`.** `ExceptionHandlingMiddleware` traduce, en este orden:
+**Regla común D2: ninguna entrada realista del cliente produce un 500, y todo error lleva `{codigo, mensaje}`.** `ExceptionHandlingMiddleware` traduce, en este orden:
 
 | Excepción | HTTP | `codigo` |
 |---|---|---|
 | `DomainException` | según su `ErrorType` (tabla de arriba) | el del catálogo |
-| `AccesoDenegadoException` | 403 | `ACCESO_DENEGADO` (S26, T31), el mismo de un rol sin permiso |
+| `AccesoDenegadoException` | 403 | `ACCESO_DENEGADO` (D2.1), el mismo de un rol sin permiso |
 | Cuerpo demasiado grande (`BadHttpRequestException` 413, `InvalidDataException` del formulario multipart) | 413 | `SOLICITUD_DEMASIADO_GRANDE` |
 | Otra `BadHttpRequestException` (cuerpo ilegible) | 400 | `SOLICITUD_INVALIDA` |
-| `ArgumentException` (INC-S2) | 400 | `VALOR_INVALIDO`, sin el texto de la excepción |
+| `ArgumentException` (`Entity(Guid.Empty)` de Joseco) | 400 | `VALOR_INVALIDO`, sin el texto de la excepción |
 | `DbUpdateConcurrencyException` | 409 | `CONFLICTO_DE_CONCURRENCIA` |
 | `DbUpdateException` por unicidad o FK | 409 | `CONFLICTO_DE_DATOS`; o `I11_REPARTIDOR_CON_RUTA_ACTIVA` si es el índice `UX_rutas_repartidor_activa` |
 | `DbUpdateException` por texto o número fuera de rango | 400 | `DATO_FUERA_DE_RANGO` |
@@ -1317,7 +1317,7 @@ El 500 residual queda solo para un bug real del servidor, y los tests comprueban
 - la falta de token: 401 `NO_AUTENTICADO`;
 - un rol insuficiente: 403 `ACCESO_DENEGADO`, desde los eventos `OnChallenge` y `OnForbidden` de JwtBearer.
 
-**Los códigos y mensajes genéricos son los del catálogo común** (`REGLAS-MINIMAS.md` §2.2, D2.1), idénticos en todos los servicios: viven en `WebApi/Middleware/ErroresGenericos.cs`, copia del de ms-contratos. **Seguridad (S8):** la `FallbackPolicy` exige un usuario autenticado en todo endpoint que no se declare anónimo (solo `/health`), y un token con más de un claim `rol` se queda sin roles en `OnTokenValidated`, así que todo endpoint con roles responde 403, igual que el gateway.
+**Los códigos y mensajes genéricos son los del catálogo común** (D2.1), idénticos en todos los servicios: viven en `WebApi/Middleware/ErroresGenericos.cs`. **Seguridad (S8):** la `FallbackPolicy` exige un usuario autenticado en todo endpoint que no se declare anónimo (solo `/health`), y un token con más de un claim `rol` se queda sin roles en `OnTokenValidated`, así que todo endpoint con roles responde 403, igual que el gateway.
 
 **`ArgumentException` → 400 `VALOR_INVALIDO`.** Existe por una razón concreta: `Joseco.DDD.Core.Abstractions.Entity(Guid id)` lanza `ArgumentException` con `Guid.Empty` y el paquete no se puede modificar; sin esa rama, un identificador vacío saldría como 500. No es una licencia para lanzar excepciones nativas desde código propio (§13.4). Una respuesta 500 `ERROR_INTERNO` significa siempre un fallo no previsto por el diseño: un bug, nunca una regla de negocio.
 
@@ -1450,7 +1450,7 @@ sequenceDiagram
 
 **Dos cosas que este diagrama hace explícitas y que hay que poder defender.**
 
-La primera: la evidencia se registra **antes** de que el dominio valide, porque la URL hace falta para construir la constancia. Pero `PostgresEvidenciaStorage` solo agrega la fila al `DbContext` (S25): en el camino negativo no hay `CommitAsync` y **no queda ninguna evidencia guardada**: con la evidencia en la misma transacción que el agregado, no puede quedar un archivo huérfano. Lo prueba `EvidenciasTests.Confirmar_parada_ya_confirmada_devuelve_409_y_no_guarda_otra_evidencia`.
+La primera: la evidencia se registra **antes** de que el dominio valide, porque la URL hace falta para construir la constancia. Pero `PostgresEvidenciaStorage` solo agrega la fila al `DbContext`: en el camino negativo no hay `CommitAsync` y **no queda ninguna evidencia guardada**: con la evidencia en la misma transacción que el agregado, no puede quedar un archivo huérfano. Lo prueba `EvidenciasTests.Confirmar_parada_ya_confirmada_devuelve_409_y_no_guarda_otra_evidencia`.
 
 La segunda: **la evidencia de una entrega ya confirmada es inmutable**. El segundo intento no sobrescribe la constancia: la rechaza. Eso es lo que convierte a `GET /api/constancias` en una prueba y no en un registro editable, y es exactamente lo que el caso de estudio pedía cuando decía que «no se tienen constancias de las entregas».
 
@@ -1607,7 +1607,7 @@ El orden de inserción es **exactamente el inverso** del resultado, y eso es del
 
 Nomenclatura `<INVARIANTE>_<SLUG_EN_MAYUSCULAS>` (D2.1). Todos se lanzan como `DomainException(Error)` y el middleware traduce el `ErrorType` a HTTP una sola vez (§11.9).
 
-**Regla de `ErrorType` aplicada aquí, que es la pregunta más probable de la defensa.** `PARADA_NO_ENCONTRADA` la lanza el propio agregado `RutaEntrega` cuando el `paradaId` recibido no corresponde a ninguna parada **dentro de sus límites**: es una **precondición del comando sobre el agregado**, no una búsqueda de repositorio, y por eso es `Validation` → **400**, nunca `NotFound`. `RUTA_NO_ENCONTRADA` y `REPARTIDOR_NO_ENCONTRADO` sí son búsquedas de la **raíz** del agregado por repositorio, y por eso son `NotFound`. Desde S27 un `NotFound` también responde **400** (el 404 queda para un path inexistente), pero el `ErrorType` sigue distinguiendo la búsqueda de raíz de la precondición del comando. `REGLAS-MINIMAS.md` D2 fija esta distinción y advierte de no copiar el `ErrorType` de un código «parecido».
+**Regla de `ErrorType` aplicada aquí, que es la pregunta más probable de la defensa.** `PARADA_NO_ENCONTRADA` la lanza el propio agregado `RutaEntrega` cuando el `paradaId` recibido no corresponde a ninguna parada **dentro de sus límites**: es una **precondición del comando sobre el agregado**, no una búsqueda de repositorio, y por eso es `Validation` → **400**, nunca `NotFound`. `RUTA_NO_ENCONTRADA` y `REPARTIDOR_NO_ENCONTRADO` sí son búsquedas de la **raíz** del agregado por repositorio, y por eso son `NotFound`. Por D2.1 un `NotFound` también responde **400** (el 404 queda para un path inexistente), pero el `ErrorType` sigue distinguiendo la búsqueda de raíz de la precondición del comando. La regla D2 fija esta distinción y advierte de no copiar el `ErrorType` de un código «parecido».
 
 ### 13.1 Errores de invariantes numeradas
 
@@ -1656,7 +1656,7 @@ Nomenclatura `<INVARIANTE>_<SLUG_EN_MAYUSCULAS>` (D2.1). Todos se lanzan como `D
 
 | Código | Mensaje | `ErrorType` | HTTP | Dónde se lanza |
 |---|---|---|---|---|
-| `ID_INVALIDO` | El identificador '{campo}' no tiene un formato válido. | `Validation` | 400 | `TypedIdValidator.Validar(id, campo)`, desde cualquier `From(Guid)` — **Domain**; y `GetEvidenciaHandler` — **Infrastructure/Queries** — cuando `evidenciaId` no es un `Guid` (§11.7, INC-27). Es el código genérico de D2.1 (S27), el mismo de un id mal formado en la ruta |
+| `ID_INVALIDO` | El identificador '{campo}' no tiene un formato válido. | `Validation` | 400 | `TypedIdValidator.Validar(id, campo)`, desde cualquier `From(Guid)` — **Domain**; y `GetEvidenciaHandler` — **Infrastructure/Queries** — cuando `evidenciaId` no es un `Guid` (§11.7). Es el código genérico de D2.1, el mismo de un id mal formado en la ruta |
 | `COORDENADAS_LATITUD_INVALIDA` | La latitud debe estar entre -90 y 90 grados | `Validation` | 400 | `Coordenadas` — **Domain** |
 | `COORDENADAS_LONGITUD_INVALIDA` | La longitud debe estar entre -180 y 180 grados | `Validation` | 400 | `Coordenadas` — **Domain** |
 | `DIRECCION_CALLE_REQUERIDA` | La calle es obligatoria | `Validation` | 400 | `DireccionGeo` — **Domain** |
@@ -1771,7 +1771,7 @@ erDiagram
     }
 
     evidencias {
-        uuid id PK "S25"
+        uuid id PK
         uuid parada_id "indice · referencia logica"
         varchar content_type "de la extension D-09"
         bigint tamano_bytes
@@ -1870,7 +1870,7 @@ erDiagram
 
 **La etiqueta se mapea columna por columna, con tres niveles de anidamiento, y no como `jsonb`.** Es la única estructura de BC6 que llega a tres niveles —`EtiquetaPaquete → DireccionEntrega → Coordenadas`— y aun así no cumple el criterio de §14.4 para `OwnsMany(...).ToJson()`: ese criterio exige que el detalle «siempre se lea y escriba completo y nunca se consulte suelto», y aquí los campos sí se consultan sueltos (`GET /api/paquetes?fecha=&estado=` filtra por dos de ellos). Una columna `jsonb` solo añadiría opacidad y un `->>` en cada filtro.
 
-#### 14.2.5 Columnas de auditoría — plan de adecuación S23
+#### 14.2.5 Columnas de auditoría (D8)
 
 `rutas`, `paradas_entrega`, `repartidores` y `paquetes_recibidos` llevan además dos columnas (`evidencias`, que nunca se modifica, solo lleva `fecha_creacion`; §14.2.6):
 
@@ -1884,7 +1884,7 @@ erDiagram
 - **Filas existentes.** La migración las completa con `now()`.
 - **Audit inbox.** La auditoría del inbox ya existe, en `eventos_procesados.recibido_en`.
 
-#### 14.2.6 `evidencias` — plan de adecuación S25
+#### 14.2.6 `evidencias`
 
 | Columna | Tipo SQL | Nulable | Comentario |
 |---|---|---|---|
@@ -1894,7 +1894,7 @@ erDiagram
 | `tamano_bytes` | `bigint` | No | Tamaño del contenido; el máximo de 5 MB lo comprueba `EvidenciaArchivoValidator` |
 | `sha256` | `char(64)` | No | SHA-256 del contenido en hex minúscula, calculado por el servidor. Es el `ETag` de §11.7 |
 | `contenido` | `bytea` | No | La imagen. **RN-16** |
-| `fecha_creacion` | `timestamp with time zone` | No | S23. No hay `fecha_modificacion`: la fila nunca cambia |
+| `fecha_creacion` | `timestamp with time zone` | No | D8. No hay `fecha_modificacion`: la fila nunca cambia |
 
 - **Misma transacción.** `PostgresEvidenciaStorage` agrega la fila al `DbContext` y no guarda; la escribe el mismo `UnitOfWork.CommitAsync` que la constancia o la incidencia y su outbox.
 - **Inmutable.** `Evidencia` (Infrastructure: un registro de persistencia, no un agregado) solo tiene propiedades de lectura, y `LogisticaDbContext.SaveChanges(Async)` lanza si una evidencia queda modificada o eliminada. Eso es un error de programación, no una entrada del cliente.
@@ -1912,7 +1912,7 @@ erDiagram
 | `IX_paradas_entrega_ruta_id` | `paradas_entrega` | `ruta_id` | Índice plano | **Acelera una consulta.** Creado por la relación. Es el índice que usa cada `Include("_paradas")`, es decir, prácticamente toda operación del microservicio |
 | `UX_rutas_repartidor_activa` | `rutas` | `repartidor_id` **filtrado** por `estado IN ('PENDIENTE','EN_CAMINO')` | **Único filtrado** | **Respalda una invariante: I11.** La validación en `CrearRutaCommandHandler` da el mensaje de error correcto; el índice cubre la condición de carrera entre dos peticiones concurrentes que consulten `TieneRutaActivaAsync` a la vez y ambas obtengan `false` |
 | `IX_rutas_fecha` | `rutas` | `fecha` | Índice plano | **Acelera una consulta.** `GetEstadoEntregasQuery` (HU-42) y `GetHistorialConstanciasQuery` (HU-44) filtran por fecha o por rango de fechas sobre esta tabla |
-| `ix_evidencias_parada_id` | `evidencias` | `parada_id` | Índice plano | **Acelera una consulta.** Une la evidencia con su parada para comprobar la pertenencia del paciente (§11.7) y agrupa las evidencias de una parada en una auditoría (S25) |
+| `ix_evidencias_parada_id` | `evidencias` | `parada_id` | Índice plano | **Acelera una consulta.** Une la evidencia con su parada para comprobar la pertenencia del paciente (§11.7) y agrupa las evidencias de una parada en una auditoría |
 | `CK_paradas_entrega_constancia_incidencia_excluyentes` | `paradas_entrega` | `constancia_tipo`, `incidencia_motivo` | `CHECK` | **Respalda una invariante: I5.** La exclusión mutua entre constancia e incidencia vale también para escrituras que no pasan por el agregado |
 | `IX_paquetes_recibidos_fecha_entrega_estado` | `paquetes_recibidos` | `fecha_entrega`, `estado` | Índice plano compuesto | **Acelera una consulta.** `ObtenerPorAsignarAsync` se ejecuta en cada creación de ruta y `GetPaquetesRecibidosQuery` filtra por ambas columnas. Sin él, la operación más frecuente del día hace un *seq scan* sobre todo el histórico de paquetes |
 
@@ -1996,7 +1996,7 @@ Las políticas de liberación mutan un `Repartidor` que el mismo `DbContext` ya 
 
 `JsonStringEnumConverter` se registra en **dos lugares independientes**: en `AddJsonOptions` de `Program.cs`, para el binding HTTP entrante y la respuesta saliente, y en `JsonEventos.Opciones` (camelCase), para el cuerpo de los mensajes del bus (§9.5). Sin el primero, un cuerpo `{"estado":"POR_ASIGNAR"}` se rechazaría con 400 antes de llegar al handler.
 
-Migraciones en `src/Logistica.Infrastructure/Migrations/`: `InitialStructure`, `MensajeriaOutboxInbox` (M4, M5), `AgregarFechasDeAuditoria` (S23) y `AgregarTablaEvidencias` (S25). Se aplican al arrancar en `Development` y, en cualquier entorno, con `Database:MigrarAlArrancar=true` (`Program.cs`); el contenedor lo activa (§17).
+Migraciones en `src/Logistica.Infrastructure/Migrations/`: `InitialStructure`, `MensajeriaOutboxInbox` (M4, M5), `AgregarFechasDeAuditoria` (D8) y `AgregarTablaEvidencias`. Se aplican al arrancar en `Development` y, en cualquier entorno, con `Database:MigrarAlArrancar=true` (`Program.cs`); el contenedor lo activa (§17).
 
 ---
 
@@ -2076,7 +2076,7 @@ Solo los handlers donde la lógica **no** puede vivir en el agregado. Dobles en 
 | **I9** | `CrearRutaCommandHandlerTests.Handle_paquete_no_esta_POR_ASIGNAR_lanza_I9_PAQUETE_YA_ASIGNADO` | Un `paqueteId` ausente del pool `POR_ASIGNAR` —ya asignado o inexistente— es indistinguible y se rechaza igual |
 | **I10** | `CrearRutaCommandHandlerTests.Handle_paquete_con_fecha_distinta_lanza_I10_PAQUETES_FECHA_DISTINTA` | Un paquete presente en el pool pero de otra fecha da **I10, no I9**: es la prueba de que la consulta sin filtro de fecha de §6.3 sirve para lo que se diseñó |
 | **I11** | `CrearRutaCommandHandlerTests.Handle_repartidor_con_ruta_activa_lanza_I11_REPARTIDOR_CON_RUTA_ACTIVA` | Un repartidor con ruta `PENDIENTE` o `EN_CAMINO` no toma otra |
-| — | `CrearRutaCommandHandlerTests.Handle_repartidor_inexistente_lanza_REPARTIDOR_NO_ENCONTRADO` | Búsqueda de raíz por repositorio → `NotFound` → 400 (S27) |
+| — | `CrearRutaCommandHandlerTests.Handle_repartidor_inexistente_lanza_REPARTIDOR_NO_ENCONTRADO` | Búsqueda de raíz por repositorio → `NotFound` → 400 (D2.1) |
 | — | `CrearRutaCommandHandlerTests.Handle_caso_feliz_crea_la_ruta_asigna_al_repartidor_y_marca_los_paquetes` | Los **tres efectos** del comando ocurren: ruta creada, repartidor no disponible, paquetes `ASIGNADO` |
 | RN-16 | `ConfirmarEntregaHandlerTests.Handle_sin_archivo_lanza_EVIDENCIA_ARCHIVO_REQUERIDO` | La evidencia es obligatoria y se comprueba **antes** de tocar el repositorio |
 | RN-16 | `ConfirmarEntregaHandlerTests.Handle_con_archivo_guarda_la_evidencia_y_la_url_queda_en_la_constancia` | La URL que devuelve el storage es exactamente la que termina en `ConstanciaEntrega.UrlEvidencia` |
@@ -2105,16 +2105,16 @@ Se prueban **instanciándolas directamente** y llamando a `Handle(evento, ct)`, 
 | **I9** | `ReponerPaquetesAlCancelarRutaPolicyTests.Handle_marca_por_asignar_los_paquetes_no_resueltos` | Los paquetes del evento vuelven al pool |
 | **I9** | `ReponerPaquetesAlCancelarRutaPolicyTests.Handle_sin_paquetes_no_resueltos_no_marca_nada` | Cancelar una ruta con todo resuelto no toca el pool |
 
-#### Cancelaciones que llegan por el bus (S15, I15)
+#### Cancelaciones que llegan por el bus (I15)
 
 | Caso | Clase de test | Qué afirma |
 |---|---|---|
-| Traducción del mensaje | `ManejadoresCancelacionTests` | `contrato.cancelado` de catering envía el comando por contrato, en camelCase y en snake_case; `calendario.cancelado` envía el comando por paciente y fechas, en snake_case y en camelCase (M7, INC-36); otro tipo de servicio no envía nada; sin `contratoId`, sin `paciente_id` o con JSON inválido lanza (va a la DLQ) |
+| Traducción del mensaje | `ManejadoresCancelacionTests` | `contrato.cancelado` de catering envía el comando por contrato, en camelCase y en snake_case; `calendario.cancelado` envía el comando por paciente y fechas, en snake_case y en camelCase (M7); otro tipo de servicio no envía nada; sin `contratoId`, sin `paciente_id` o con JSON inválido lanza (va a la DLQ) |
 | Efecto | `RetirarEntregasCanceladasCommandHandlerTests` | Descarta los paquetes por asignar del contrato o de las fechas canceladas; retira la parada de una ruta `PENDIENTE` (I15); no toca una ruta `EN_CAMINO`; aplicar dos veces la misma cancelación tiene efecto una sola vez |
 
 ### 15.3 Contratos de eventos
 
-Un test liviano por evento publicado o consumido (K4), **incluidos los campos opcionales**, contra el contrato del catálogo (`../../../ESTADO-IMPLEMENTACION.md` §5). Es la defensa automática contra que un contrato se rompa de un lado sin que el otro se entere. El acuerdo entre las dos partes lo prueba Pact (§15.5).
+Un test liviano por evento publicado o consumido (K4), **incluidos los campos opcionales**, contra el contrato del catálogo de eventos (§9). Es la defensa automática contra que un contrato se rompa de un lado sin que el otro se entere. El acuerdo entre las dos partes lo prueba Pact (§15.5).
 
 | Evento | Dirección | Test | Qué afirma |
 |---|---|---|---|
@@ -2137,12 +2137,12 @@ Proyecto `tests/Logistica.IntegrationTests`, con `WebApplicationFactory<Program>
 | **F1-RutaOptimizada** | §12.1 | `paquetes.listos` entregado a `PaquetesListosManejador` (`PrecondicionHelper`) → `POST /api/rutas` → `POST /api/rutas/{id}/optimizar` → 200 y `RutaOptimizadaGenerada` publicado | Repartidor con ruta activa → 409 `I11_REPARTIDOR_CON_RUTA_ACTIVA`; repartidor inexistente → 400 `REPARTIDOR_NO_ENCONTRADO` |
 | **F2-ConfirmacionDeEntrega** | §12.2 | `POST …/confirmar` multipart con evidencia → 200, constancia guardada y `EntregaConfirmada` publicado | Confirmar otra vez la misma parada → 409 `I4_TRANSICION_INVALIDA`, la constancia original no se sobrescribe |
 | **F3-Incidencia** | §12.3 | `POST …/incidencia` con motivo `DIRECCION_NO_ENCONTRADA` → 200 e `IncidenciaEntregaRegistrada` publicado | Incidencia sobre una parada ya confirmada → 409 `I4_TRANSICION_INVALIDA` |
-| **F4-InboxAtomico** | §9.3, M5 | Mensaje válido procesado dos veces → efecto una vez y una fila de inbox | Manejador que escribe y falla → sin efecto ni marca (rollback); payload roto → DLQ sin marca; manejador que lanza `DomainException` → DLQ sin reintento (INC-28) |
+| **F4-InboxAtomico** | §9.3, M5 | Mensaje válido procesado dos veces → efecto una vez y una fila de inbox | Manejador que escribe y falla → sin efecto ni marca (rollback); payload roto → DLQ sin marca; manejador que lanza `DomainException` → DLQ sin reintento |
 | **F5-Cancelaciones** | §9.2.2, I15 | `contrato.cancelado` retira la parada de la ruta `PENDIENTE` y descarta el paquete; `calendario.cancelado` que vacía la ruta la cancela y libera al repartidor | Ruta `EN_CAMINO`: no se toca y el paquete sigue `ASIGNADO` |
-| **F6-Evidencias** | §11.7, §14.2.6 | Admin y repartidor leen la evidencia → 200 con los bytes; paciente dueño → 200; la fila guarda tamaño, tipo y SHA-256; `ETag` + `Cache-Control: private`, y 304 con `If-None-Match`; incidencia con foto → 200 | Reconfirmar → 409 `I4_TRANSICION_INVALIDA` y una sola fila en `evidencias`; modificar o borrar una evidencia → lanza y la fila queda intacta; sin token → 401 `NO_AUTENTICADO`; paciente ajeno, sin claim o sondeando un id → 403 `ACCESO_DENEGADO`; rol sin acceso → 403 `ACCESO_DENEGADO`; id que no es un `Guid` → 400 `ID_INVALIDO` (INC-27); inexistente → 400 `EVIDENCIA_NO_ENCONTRADA` |
-| **F7-Errores** | §11.9, S19, S27 | — | Cuerpo inválido → 400 `SOLICITUD_INVALIDA`; id mal formado en la ruta → 400 `ID_INVALIDO`; ruta inexistente → 400 `RUTA_NO_ENCONTRADA`; path inexistente → 404 `RECURSO_NO_ENCONTRADO`; 415 `TIPO_DE_CONTENIDO_NO_SOPORTADO`; rol insuficiente o token con varios roles → 403 `ACCESO_DENEGADO`; los casos genéricos del middleware (413, 409 de concurrencia y de datos, 503, 500) con el código y el mensaje de D2.1 (`MiddlewareDeErroresTests`); ninguna entrada realista devuelve 500 |
-| **F8-Auditoria** | §14.2.5, S23 | Crear y modificar un repartidor registra ambas fechas en hora de Bolivia (`-04:00`); ruta, paradas y paquetes devuelven sus fechas de auditoría; la `fechaHora` de una constancia y de una incidencia sale del reloj inyectado y se devuelve en `-04:00` (INC-9) | — |
-| **F9-Respuestas** | §11, S27 | `/health` anónimo con `{estado, componentes}` de la base y el broker; registrar repartidor, crear, optimizar, iniciar, confirmar, reportar incidencia, completar y cancelar → 200 con el recurso | Broker caído → 503 con `broker` en `NO_DISPONIBLE` |
+| **F6-Evidencias** | §11.7, §14.2.6 | Admin y repartidor leen la evidencia → 200 con los bytes; paciente dueño → 200; la fila guarda tamaño, tipo y SHA-256; `ETag` + `Cache-Control: private`, y 304 con `If-None-Match`; incidencia con foto → 200 | Reconfirmar → 409 `I4_TRANSICION_INVALIDA` y una sola fila en `evidencias`; modificar o borrar una evidencia → lanza y la fila queda intacta; sin token → 401 `NO_AUTENTICADO`; paciente ajeno, sin claim o sondeando un id → 403 `ACCESO_DENEGADO`; rol sin acceso → 403 `ACCESO_DENEGADO`; id que no es un `Guid` → 400 `ID_INVALIDO`; inexistente → 400 `EVIDENCIA_NO_ENCONTRADA` |
+| **F7-Errores** | §11.9, D2, D2.1 | — | Cuerpo inválido → 400 `SOLICITUD_INVALIDA`; id mal formado en la ruta → 400 `ID_INVALIDO`; ruta inexistente → 400 `RUTA_NO_ENCONTRADA`; path inexistente → 404 `RECURSO_NO_ENCONTRADO`; 415 `TIPO_DE_CONTENIDO_NO_SOPORTADO`; rol insuficiente o token con varios roles → 403 `ACCESO_DENEGADO`; los casos genéricos del middleware (413, 409 de concurrencia y de datos, 503, 500) con el código y el mensaje de D2.1 (`MiddlewareDeErroresTests`); ninguna entrada realista devuelve 500 |
+| **F8-Auditoria** | §14.2.5, D8 | Crear y modificar un repartidor registra ambas fechas en hora de Bolivia (`-04:00`); ruta, paradas y paquetes devuelven sus fechas de auditoría; la `fechaHora` de una constancia y de una incidencia sale del reloj inyectado y se devuelve en `-04:00` (D7, D8) | — |
+| **F9-Respuestas** | §11, A5 | `/health` anónimo con `{estado, componentes}` de la base y el broker; registrar repartidor, crear, optimizar, iniciar, confirmar, reportar incidencia, completar y cancelar → 200 con el recurso | Broker caído → 503 con `broker` en `NO_DISPONIBLE` |
 | **F10-OutboxAtomico** | §9, §21.2, M4 | Publicador real `OutboxIntegrationEventPublisher` (sin capturador): confirmar una entrega → 200, la parada queda `ENTREGADO` y PostgreSQL guarda una sola fila en `outbox_messages` con `routing_key` `entrega.confirmada`, el payload con `rutaId`, `paradaId`, `paqueteId` y la constancia, y `procesado_en` nulo (pendiente del relay) | Confirmar otra vez la misma parada → 409 `I4_TRANSICION_INVALIDA` y el total de filas de `outbox_messages` no cambia |
 
 Fuera de los flujos, `EntornoSmokeTests` (solo `[Trait("Capa", "Integracion")]`) comprueba que el entorno arranca: `GET /api/entregas` de un día sin rutas responde 200 con lista vacía.
@@ -2157,7 +2157,7 @@ Proyecto `tests/Logistica.ContractTests`, con **PactNet 5**; las reglas están e
 | **Proveedor** | #10 | consumidor `ms-pacientes` | `entrega.confirmada`, `incidencia_entrega.registrada` | `Proveedor/PacientesContractTests` |
 | **Proveedor** | #11 | consumidor `ms-catering` | `incidencia_entrega.registrada` | `Proveedor/CateringContractTests` |
 
-Como proveedor, PactNet 5.0.1 no verifica *message pacts* (LOG-INC-2): la verificación usa Pact HTTP sobre un *shim* de solo test (CT-02) que sirve el mensaje producido por el traductor real con las `JsonSerializerOptions` del publicador. Como los consumidores todavía no publican su propio pact, el test autora un pacto *bootstrap* y lo verifica (CT-08).
+Como proveedor, PactNet 5.0.1 no verifica *message pacts* ([pact-net#558](https://github.com/pact-foundation/pact-net/issues/558)): la verificación usa Pact HTTP sobre un *shim* de solo test (CT-02) que sirve el mensaje producido por el traductor real con las `JsonSerializerOptions` del publicador. Como los consumidores todavía no publican su propio pact, el test autora un pacto *bootstrap* y lo verifica (CT-08).
 
 ### 15.6 Cobertura
 
@@ -2194,10 +2194,10 @@ La cadena completa, en el sentido en que hay que defenderla: del enunciado del c
 | RN-17, M6 | **I12** | — (infraestructura) `PaqueteRecibidoStore.UpsertAsync` | `src/Logistica.Infrastructure/Persistence/PaqueteRecibidoStore.cs` | `ProcesarPaquetesListosCommandHandlerTests.Handle_reprocesar_el_mismo_paqueteId_no_duplica_I12` |
 | RN-13 | **I13** | `RutaEntrega.Cancelar` | `src/Logistica.Domain/Rutas/RutaEntrega.cs` | `RutaEntregaInvariantesTests.Cancelar_ruta_ya_CANCELADA_lanza_I13_RUTA_NO_CANCELABLE` |
 | RN-16, **RN-23** | **I14** | `PaqueteParaRuta` (ctor) + `ParadaEntrega` (ctor) + `RutaEntrega.ReportarIncidencia` + `PublicarIncidenciaEntregaRegistradaHandler` | `src/Logistica.Domain/Rutas/PaqueteParaRuta.cs`, `src/Logistica.Domain/Rutas/ParadaEntrega.cs`, `src/Logistica.Domain/Rutas/RutaEntrega.cs`, `src/Logistica.Application/Rutas/IntegrationEventHandlers/PublicarIncidenciaEntregaRegistradaHandler.cs` | `RutaEntregaInvariantesTests.ReportarIncidencia_conserva_PacienteId_y_ContratoCateringId_en_el_evento_I14`; `PublicarIncidenciaEntregaRegistradaHandlerTests.Handle_publica_…_con_el_payload_de_SISTEMA_8_14` |
-| RN-17 (S15) | **I15** | `RutaEntrega.RetirarParadas` + `RetirarEntregasCanceladasCommandHandler` | `src/Logistica.Domain/Rutas/RutaEntrega.cs`, `src/Logistica.Application/Rutas/RetirarEntregasCanceladas/` | `RutaEntregaRetiroParadasTests.RetirarParadas_en_ruta_en_camino_lanza_I15_RUTA_NO_PENDIENTE_PARA_RETIRO`; `RetirarEntregasCanceladasCommandHandlerTests.Handle_retira_la_parada_de_una_ruta_pendiente_y_descarta_su_paquete_I15` |
+| RN-17 | **I15** | `RutaEntrega.RetirarParadas` + `RetirarEntregasCanceladasCommandHandler` | `src/Logistica.Domain/Rutas/RutaEntrega.cs`, `src/Logistica.Application/Rutas/RetirarEntregasCanceladas/` | `RutaEntregaRetiroParadasTests.RetirarParadas_en_ruta_en_camino_lanza_I15_RUTA_NO_PENDIENTE_PARA_RETIRO`; `RetirarEntregasCanceladasCommandHandlerTests.Handle_retira_la_parada_de_una_ruta_pendiente_y_descarta_su_paquete_I15` |
 | — | M4, M5 (Outbox, Inbox) | `OutboxIntegrationEventPublisher`, `ProcesadorMensajeIntegracion` | `src/Logistica.Infrastructure/Messaging/` | F4-InboxAtomico (`InboxAtomicoTests`), F10-OutboxAtomico (`OutboxAtomicoTests`) |
-| — | S4, S5, S25 (evidencias) | `EvidenciasController`, `PostgresEvidenciaStorage` | `src/Logistica.WebApi/Controllers/EvidenciasController.cs`, `src/Logistica.Infrastructure/Storage/` | F6-Evidencias (`EvidenciasTests`) |
-| — | S21, S23 (reloj y auditoría) | `Auditoria`, `HoraBolivia` | `src/Logistica.Infrastructure/Persistence/Auditoria.cs`, `src/Logistica.Infrastructure/Queries/HoraBolivia.cs` | F8-Auditoria (`AuditoriaTests`) |
+| — | S4, S5 (evidencias) | `EvidenciasController`, `PostgresEvidenciaStorage` | `src/Logistica.WebApi/Controllers/EvidenciasController.cs`, `src/Logistica.Infrastructure/Storage/` | F6-Evidencias (`EvidenciasTests`) |
+| — | D7, D8 (reloj y auditoría) | `Auditoria`, `HoraBolivia` | `src/Logistica.Infrastructure/Persistence/Auditoria.cs`, `src/Logistica.Infrastructure/Queries/HoraBolivia.cs` | F8-Auditoria (`AuditoriaTests`) |
 | **RN-15** | (no numerada: es una precondición del VO) | `DireccionGeo` (ctor) y `DireccionGeo.DistanciaHasta` | `src/Logistica.Domain/Shared/DireccionGeo.cs`, `src/Logistica.Domain/Shared/Coordenadas.cs` | `DireccionGeoTests.Crear_con_coordenadas_nulas_lanza_DIRECCION_COORDENADAS_REQUERIDAS`; `RutaEntregaOptimizacionTests.Optimizar_con_paradas_reales_de_Santa_Cruz_produce_el_orden_esperado` |
 | **RN-16** | (no numerada: es una precondición del handler) | `ConfirmarEntregaCommandHandler` + `ConstanciaEntrega` (ctor) | `src/Logistica.Application/Rutas/ConfirmarEntrega/ConfirmarEntregaCommandHandler.cs`, `src/Logistica.Domain/Shared/ConstanciaEntrega.cs` | `ConfirmarEntregaHandlerTests.Handle_sin_archivo_lanza_EVIDENCIA_ARCHIVO_REQUERIDO` |
 | RN-12 | (no numerada: dato replicado) | — `EtiquetaPaquete` en el read model | `src/Logistica.Application/PaquetesRecibidos/EtiquetaPaquete.cs` | `ProcesarPaquetesListosCommandHandlerTests.Handle_paquete_valido_upsertea_un_PaqueteRecibido_mapeado_correctamente` |
@@ -2236,11 +2236,11 @@ Las claves se leen de `appsettings.json` y se sobrescriben con variables de ento
 |---|---|
 | Compilar | `dotnet build` (solución `Logistica.slnx`: 4 proyectos en `src/` y 4 en `tests/`) |
 | Ejecutar localmente | `ConnectionStrings__Postgres=<cadena> dotnet run --project src/Logistica.WebApi` → `http://localhost:5060/swagger`. Sin RabbitMQ, `/health` responde 503 |
-| Contenedor propio | `docker compose up -d --build`: PostgreSQL (puerto host 5436) y la API (puerto host 5060, `ASPNETCORE_ENVIRONMENT=Production`, migraciones al arrancar). Requiere antes la infraestructura común: `cd ../../ms-api-gateway && docker compose up -d --build` (red `nurtricenter_net`) |
+| Contenedor propio | `docker compose up -d --build`: PostgreSQL (puerto host 5436) y la API (puerto host 5060, `ASPNETCORE_ENVIRONMENT=Production`, migraciones al arrancar). Requiere antes la infraestructura común del repositorio `ms-api-gateway` (Consul, RabbitMQ y gateway en la red `nurtricenter_net`) |
 | Sistema completo | `ms-api-gateway/docker-compose.sistema.yml` |
 | Migración nueva | `dotnet ef migrations add <Nombre> --project src/Logistica.Infrastructure --startup-project src/Logistica.WebApi` |
 | Pruebas | Según §15 |
-| Demostración | Colección `../../ms-api-gateway/pruebas/postman/NUR-TRICENTER-Defensa.postman_collection.json` y `powershell -File ms-api-gateway/pruebas/flujo-e2e.ps1` (este, desde la raíz del repositorio), de una sola pasada y contra base limpia: I11 no distingue un ensayo anterior de la demostración |
+| Demostración | Colección `NUR-TRICENTER-Defensa` y script `pruebas/flujo-e2e.ps1` del repositorio `ms-api-gateway`, de una sola pasada y contra base limpia: I11 no distingue un ensayo anterior de la demostración |
 
 ---
 
@@ -2280,7 +2280,7 @@ Solo decisiones reales, cada una con su alternativa descartada y su coste. Una d
 | Decisión | Alternativa descartada | Motivo y coste asumido |
 |---|---|---|
 | Evidencia con **upload de archivo real** | Guardar solo una URL provista por el cliente, o un simple `bool entregado` | **Es la decisión central del microservicio.** El enunciado dice que «se han reportado de que el paciente no recibió su alimentación ya que **no se tienen constancias** de las entregas». Un booleano es exactamente lo que ya existía: la palabra del repartidor contra la del paciente, sin nada detrás. Una URL sin archivo tampoco prueba nada — el cliente podría inventarla. **Solo un archivo que el propio sistema recibió, guardó y sirve** convierte la constancia en prueba. **Coste:** hay que gestionar almacenamiento de binarios, y los dos endpoints de entrega son multipart en vez de JSON |
-| Binario en PostgreSQL, en una tabla **`evidencias` (`bytea`) propia** (S25) | Archivo en disco con metadatos en base, o S3/MinIO | La evidencia se escribe en **la misma transacción** que la constancia o la incidencia: un rechazo del dominio no deja nada, y nunca hay una URL sin evidencia detrás. Viaja con los backups de la base y no depende del disco del contenedor. Al estar en su propia tabla, las filas de `paradas_entrega` siguen pequeñas: el historial de constancias no arrastra megabytes. **Coste:** la base crece con las imágenes (máximo 5 MB cada una) y cada lectura pasa por la base |
+| Binario en PostgreSQL, en una tabla **`evidencias` (`bytea`) propia** | Archivo en disco con metadatos en base, o S3/MinIO | La evidencia se escribe en **la misma transacción** que la constancia o la incidencia: un rechazo del dominio no deja nada, y nunca hay una URL sin evidencia detrás. Viaja con los backups de la base y no depende del disco del contenedor. Al estar en su propia tabla, las filas de `paradas_entrega` siguen pequeñas: el historial de constancias no arrastra megabytes. **Coste:** la base crece con las imágenes (máximo 5 MB cada una) y cada lectura pasa por la base |
 | Almacenamiento **tras el puerto `IEvidenciaStorage`** | Acceder a la tabla desde los handlers | El dominio y la aplicación no saben dónde se guarda el binario: cambiar a disco o a S3/MinIO solo toca la implementación del puerto. **Coste:** la implementación debe respetar que no guarda: el commit es del `UnitOfWork` |
 | URL `/evidencias/{evidenciaId}` con un `Guid` nuevo por evidencia | Un nombre de archivo compuesto, `{paradaId}-{timestamp}{ext}` | El id es la PK de la fila y se valida con `TryParse`; no hay rutas de archivo que sanear. Las evidencias de una parada se agrupan por `parada_id`, que lleva índice. **Coste:** la URL no dice a qué parada pertenece la evidencia; hay que leer la fila |
 | Evidencia **obligatoria al confirmar, opcional al reportar** | Obligatoria en ambos, u opcional en ambos | Una constancia sin prueba no resuelve el reclamo, que es todo el motivo de RN-16. Una incidencia por paciente ausente puede no tener **nada que fotografiar**, y exigirla empujaría al repartidor a inventar una evidencia o, peor, a no reportar y dejar el fallo invisible. **Coste:** dos endpoints casi idénticos con reglas distintas, que hay que documentar para que no parezca un descuido |
@@ -2313,7 +2313,7 @@ Solo decisiones reales, cada una con su alternativa descartada y su coste. Una d
 
 ### 18.6 Convenciones técnicas que condicionan el código
 
-Se fijan en las reglas comunes (`../../../REGLAS-MINIMAS.md`, `../../../CLAUDE.md` §6) y se listan aquí porque afectan a lo que BC6 escribe.
+Se fijan en las reglas comunes (`CLAUDE.md`) y se listan aquí porque afectan a lo que BC6 escribe.
 
 | Decisión | Qué implica aquí | Dónde se desarrolla |
 |---|---|---|
@@ -2326,7 +2326,7 @@ Se fijan en las reglas comunes (`../../../REGLAS-MINIMAS.md`, `../../../CLAUDE.m
 
 ## 19. Desviaciones conocidas
 
-Solo las que existen hoy entre este documento, las reglas comunes y el código. `../../../INCOHERENCIAS.md` no tiene entradas abiertas; las de BC6 (LOG-INC-1 a LOG-INC-5) están resueltas y resumidas en ese archivo.
+Solo las que existen hoy entre este documento, las reglas comunes y el código.
 
 ### 19.1 a 19.4 Desviaciones D-01 a D-15
 
@@ -2341,18 +2341,18 @@ El código cita algunos de estos identificadores (`// D-09 (§19.2)` y similares
 | **D-06** | Media (19.2) | Índice `(fecha_entrega, estado)` en `paquetes_recibidos` | **Corregida** (§14.3) |
 | **D-07** | Media (19.2) | Índice sobre `rutas.fecha` | **Corregida.** `IX_rutas_fecha` (§14.3) |
 | **D-08** | Media (19.2) | `CHECK` de I5 en la base | **Corregida.** `CK_paradas_entrega_constancia_incidencia_excluyentes` (§14.3) |
-| **D-09** | Media (19.2) | Validación de tipo y tamaño de la evidencia | **Corregida** (LOG-INC-1, opción A). `EvidenciaArchivoValidator` en Application: `.jpg`, `.jpeg` o `.png` y máximo 5 MB (§13.2). El `Content-Type` se deduce de la extensión validada |
+| **D-09** | Media (19.2) | Validación de tipo y tamaño de la evidencia | **Corregida**. `EvidenciaArchivoValidator` en Application: `.jpg`, `.jpeg` o `.png` y máximo 5 MB (§13.2). El `Content-Type` se deduce de la extensión validada |
 | **D-11** | Baja (19.3) | `Completar()` no comprueba explícitamente `EN_CAMINO` | **Abierta, aceptada.** Garantía derivada: las paradas solo se resuelven desde `EN_CAMINO` (I4), así que I6 no se cumple antes (§5.6) |
 | **D-13** | Baja (19.3) | El historial carga todas las rutas del rango y filtra en memoria, sin paginar | **Abierta.** `GetHistorialConstanciasHandler`; con un año de operación la consulta crece sin techo |
 | **D-14** | Baja (19.3) | El mapa carga Leaflet 1.9.4 desde `unpkg.com` | **Abierta, aceptada** para material de demostración: sin Internet la página responde 200 pero no se dibuja |
 
-DV-1 (reloj de la constancia y de la incidencia) se cerró con INC-9, opción C: `TimeProvider` en los dos handlers y `fechaHora` devuelta en `-04:00`. D-03, D-10, D-12 y D-15 están cerradas y ningún código las cita: `Cancelar` (I13) y los cinco estados de ruta existen, los enums van en `SCREAMING_SNAKE_CASE`, `MarcarEnCamino()` es `internal` y el read model usa `EstadoAsignacion`.
+DV-1 (reloj de la constancia y de la incidencia) está cerrada: `TimeProvider` en los dos handlers y `fechaHora` devuelta en `-04:00`. D-03, D-10, D-12 y D-15 están cerradas y ningún código las cita: `Cancelar` (I13) y los cinco estados de ruta existen, los enums van en `SCREAMING_SNAKE_CASE`, `MarcarEnCamino()` es `internal` y el read model usa `EstadoAsignacion`.
 
 ### 19.5 Desviaciones vigentes
 
 | # | Qué dice la regla o el documento | Qué hace el código | Acción |
 |---|---|---|---|
-| **DV-2** | D6: ningún dato faltante se completa con un valor inventado (coordenadas por defecto) | `paquetes.listos` puede llegar con las coordenadas del centro de Santa Cruz que pone ms-produccion-alimentos (§21.7) | Excepción aceptada: LOG-INC-4, opción C (`../../../REGLAS-MINIMAS.md` §7) |
+| **DV-2** | D6: ningún dato faltante se completa con un valor inventado (coordenadas por defecto) | `paquetes.listos` puede llegar con las coordenadas del centro de Santa Cruz que pone ms-produccion-alimentos (§21.7) | Excepción aceptada a D6: la parada se optimiza con esas coordenadas hasta que BC4 registre las reales |
 
 ---
 
@@ -2364,7 +2364,7 @@ DV-1 (reloj de la constancia y de la incidencia) se cerró con INC-9, opción C:
 
 Está **fuera del alcance del sistema**: ningún microservicio notifica hoy al paciente, al repartidor ni al administrador. Se documenta aquí porque BC6 es el microservicio que la habilita:
 
-- **`entrega.confirmada` ya se publica con su contrato** (catálogo `../../../ESTADO-IMPLEMENTACION.md` §5): `rutaId`, `paradaId`, `paqueteId`, `pacienteId`, `pacienteNombre` y el objeto `constancia` con tipo, URL de evidencia, receptor, fecha-hora y coordenadas de confirmación, presentes aunque valgan `null`. BC1 lo consume y hoy solo lo registra en log (M8).
+- **`entrega.confirmada` ya se publica con su contrato** (el catálogo de eventos del sistema): `rutaId`, `paradaId`, `paqueteId`, `pacienteId`, `pacienteNombre` y el objeto `constancia` con tipo, URL de evidencia, receptor, fecha-hora y coordenadas de confirmación, presentes aunque valgan `null`. BC1 lo consume y hoy solo lo registra en log (M8).
 - Se escribe en el outbox **en la misma transacción** que la constancia (M4): no existe un instante en el que la entrega esté grabada y el evento no.
 - Lleva `pacienteId`, la clave estable con la que un notificador localizaría al destinatario, y `urlEvidencia`, que haría útil la notificación.
 
@@ -2392,9 +2392,9 @@ Lo que falta para HU-43 no es un dato ni un evento: es un canal de salida (corre
 
 ---
 
-## 21. Integración del Módulo 5
+## 21. Integración con el sistema
 
-Cómo participa BC6 en el sistema integrado de la defensa final (`Defensa_Final_Modulo_5.txt`). Las reglas comunes son las de `../../../REGLAS-MINIMAS.md` (M, S, H) y los contratos de cada evento están en el catálogo `../../../ESTADO-IMPLEMENTACION.md` §5; aquí solo se describe lo que hace este servicio. La arquitectura del sistema integrado está en `../../../ARQUITECTURA.md`. No hay HTTP entre microservicios (A4): todo lo que entra de otro servicio llega por RabbitMQ.
+Cómo participa BC6 en el sistema integrado. Las reglas comunes (M, S, H) están resumidas en `CLAUDE.md` y los contratos de cada evento en el catálogo de eventos del sistema; aquí solo se describe lo que hace este servicio. No hay HTTP entre microservicios (A4): todo lo que entra de otro servicio llega por RabbitMQ.
 
 ### 21.1 Topología del broker (M1–M3)
 
@@ -2416,11 +2416,11 @@ Qué hace BC6 con cada evento consumido está en §9.2; la serialización (camel
 
 - `ConsumidorEventosIntegracion` despacha cada mensaje a `ProcesadorMensajeIntegracion`. Si el mensaje no trae `message_id`, usa el SHA-256 de la routing key y el cuerpo.
 - **Inbox atómico (M5).** `ProcesadorMensajeIntegracion` abre una transacción, ejecuta el manejador con el mismo `DbContext`, agrega la fila de `eventos_procesados` y confirma todo junto. Un `message_id` ya registrado se reconoce como duplicado y se confirma sin efecto. Lo prueba F4-InboxAtomico.
-- **DLQ (M3).** Un payload que incumple el contrato (`JsonException`, `ArgumentException`, `FormatException` o `DomainException` de una regla de negocio, INC-28) o sin manejador ⇒ `AlDeadLetter` ⇒ `BasicReject(requeue: false)`, directo a la DLQ. Un error transitorio ⇒ `Reintentar` ⇒ `BasicNack(requeue: true)` la primera vez; si ya era una reentrega (`Redelivered`) y vuelve a fallar, va a la DLQ.
+- **DLQ (M3).** Un payload que incumple el contrato (`JsonException`, `ArgumentException`, `FormatException` o `DomainException` de una regla de negocio) o sin manejador ⇒ `AlDeadLetter` ⇒ `BasicReject(requeue: false)`, directo a la DLQ. Un error transitorio ⇒ `Reintentar` ⇒ `BasicNack(requeue: true)` la primera vez; si ya era una reentrega (`Redelivered`) y vuelve a fallar, va a la DLQ.
 - **Idempotencia propia (M6).** `paquetes.listos` ignora un `paqueteId` ya conocido (I12, §9.3); las cancelaciones solo retiran lo que sigue pendiente (I15), así que reaplicarlas no cambia nada.
 - Si RabbitMQ se cae, el consumidor reconecta solo.
 
-### 21.4 Seguridad (S2–S6, S25)
+### 21.4 Seguridad (S2–S6)
 
 | Regla | Implementación en BC6 |
 |---|---|
@@ -2428,25 +2428,25 @@ Qué hace BC6 con cada evento consumido está en §9.2; la serialización (camel
 | Autenticación por defecto (S8) | `FallbackPolicy` autenticada: solo `/health` es anónimo |
 | Roles (S3) | `RepartidoresController`, `PaquetesController`, `EntregasController`, `ConstanciasController`: `admin`. `RutasController`: `admin` y `repartidor` para leer; crear, optimizar, completar y cancelar solo `admin`. `ParadasController`: `admin` y `repartidor` (HU-40, HU-41). `EvidenciasController`: `admin`, `repartidor` y `paciente` (§11) |
 | Pertenencia (S4) | Solo aplica a las evidencias: con rol `paciente`, `EvidenciasController` lee el claim `paciente_id` y solo sirve la evidencia de una parada de ese paciente; sin claim o ajena ⇒ 403 `ACCESO_DENEGADO` (§11.7) |
-| Evidencias (S5, S25) | Viven en la tabla `evidencias` (`bytea`), se escriben en la misma transacción que la constancia o la incidencia y se sirven solo autenticadas por `GET /evidencias/{evidenciaId}`, con `ETag` (SHA-256 del contenido) y `Cache-Control: private` (§11.7, §14.2.6) |
+| Evidencias (S5) | Viven en la tabla `evidencias` (`bytea`), se escriben en la misma transacción que la constancia o la incidencia y se sirven solo autenticadas por `GET /evidencias/{evidenciaId}`, con `ETag` (SHA-256 del contenido) y `Cache-Control: private` (§11.7, §14.2.6) |
 
 ### 21.5 Descubrimiento y salud (H1, H2)
 
 - **Consul (H1).** `RegisterServiceToServiceDiscovery` registra el servicio como `ms-logistica` (`ServiceDiscovery:ServiceId`) con health check a `GET /health`; el gateway lo expone bajo `/logistica/**`.
 - **`/health` (H2).** Anónimo; comprueba la base y el broker (`RabbitMqHealthCheck`) y responde el JSON común `{estado, componentes[{nombre, estado}]}` con `DISPONIBLE`/`NO_DISPONIBLE`, 200 o 503 (§11.10).
-- **Contenedor.** `Dockerfile` y `docker-compose.yml` propios (§17), sin volumen de evidencias: viven en PostgreSQL (S25).
+- **Contenedor.** `Dockerfile` y `docker-compose.yml` propios (§17), sin volumen de evidencias: viven en PostgreSQL.
 
-### 21.6 Reloj y fechas de auditoría (S21, S23)
+### 21.6 Reloj y fechas de auditoría (D7, D8)
 
 - `TimeProvider.System` se registra en `DependencyInjection.cs`; los tests lo reemplazan por un reloj fijo.
 - Las fechas de creación y modificación las fija `Auditoria.Aplicar` desde `LogisticaDbContext`, nunca el handler, y se devuelven en UTC-4 con `-04:00` (`HoraBolivia`, §14.2.5). Lo prueba F8-Auditoria.
-- La `fechaHora` de la constancia y de la incidencia sale del `TimeProvider` inyectado en el handler y se devuelve en `-04:00` (INC-9, opción C). Lo prueba F8-Auditoria.
+- La `fechaHora` de la constancia y de la incidencia sale del `TimeProvider` inyectado en el handler y se devuelve en `-04:00`. Lo prueba F8-Auditoria.
 
 ### 21.7 Coordenadas de `paquetes.listos`
 
 BC6 **sigue sin geocodificar**: `DireccionGeo` exige coordenadas.
 
 - **Dirección.** ms-produccion-alimentos arma el evento con la dirección que le informa ms-catering (`calendario.creado`, `direccion_entrega.cambiada`).
-- **Coordenadas faltantes.** Si esa dirección no trae coordenadas, Producción envía las del **centro de Santa Cruz (-17.7833, -63.1821)** (`EntregarALogisticaCommandHandler`). La ruta se optimiza igual, pero esa parada queda ubicada en el centro hasta que BC4 registre las coordenadas reales. Es la excepción LOG-INC-4 a D6 (DV-2, §19.5).
+- **Coordenadas faltantes.** Si esa dirección no trae coordenadas, Producción envía las del **centro de Santa Cruz (-17.7833, -63.1821)** (`EntregarALogisticaCommandHandler`). La ruta se optimiza igual, pero esa parada queda ubicada en el centro hasta que BC4 registre las coordenadas reales. Es una excepción aceptada a D6 (DV-2, §19.5).
 - **`contratoCateringId`.** Llega desde la réplica de Producción (`servicio.contratado`). Si falta, BC6 lo rechaza con `PAQUETE_LISTO_CONTRATO_CATERING_REQUERIDO` y el mensaje va a la DLQ.
 - En los tests de integración, el paquete de la precondición (`PrecondicionHelper.CrearPaqueteAsync`) se entrega a `PaquetesListosManejador` con el payload JSON del contrato, igual que lo haría el consumidor pero sin broker.

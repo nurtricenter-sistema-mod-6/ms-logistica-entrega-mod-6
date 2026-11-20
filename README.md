@@ -32,8 +32,8 @@ Cobertura asignada: **HU-37 a HU-44** (`docs/DESIGN.md` §4).
 | HU-43 ⚠ | El paciente recibe una notificación cuando su paquete fue entregado. | **Fuera de alcance** |
 | HU-44 | El administrador consulta el historial de constancias para resolver reclamos. | Implementada |
 
-**Por qué HU-43 está fuera de alcance (§4.2 de `docs/DESIGN.md`):** el maestro excluye las
-notificaciones del alcance de todo el sistema (§6.10) — ningún microservicio notifica hoy al
+**Por qué HU-43 está fuera de alcance (§4.2 de `docs/DESIGN.md`):** las notificaciones están
+fuera del alcance de todo el sistema — ningún microservicio notifica al
 paciente, al repartidor ni al administrador. Se documenta igual porque BC6 es quien la
 habilita de forma concreta y verificable: `EntregaConfirmada` ya se publica con su contrato
 definitivo (incluido `constancia.coordenadasConfirmacion`, presente aunque sea opcional), así
@@ -271,7 +271,7 @@ ruta (§5.2).
 Cada invariante cita su código en el propio código fuente (`// I<n> (RN-xx)`), junto al
 `Error`/`ErrorType` exacto del catálogo de `docs/DESIGN.md` §13. Las marcadas **★
 orquestación** cruzan agregados o consultan repositorio y por eso no viven en `Domain`: se
-implementan en `Logistica.Application` (fase siguiente de este microservicio).
+implementan en `Logistica.Application`.
 
 | # | Regla de negocio | Dónde se hace cumplir |
 |---|---|---|
@@ -286,14 +286,15 @@ implementan en `Logistica.Application` (fase siguiente de este microservicio).
 | I9 ★ | Un paquete solo puede estar asignado a una ruta; al cancelar la ruta, sus paquetes no resueltos vuelven a `POR_ASIGNAR`. | `CrearRutaCommandHandler` + `ReponerPaquetesAlCancelarRutaPolicy` |
 | I10 ★ | Todos los paquetes de una ruta corresponden a la misma fecha de entrega, y esa fecha es la de la ruta. | `CrearRutaCommandHandler` |
 | I11 ★ | Un repartidor tiene como máximo una ruta activa (`PENDIENTE` o `EN_CAMINO`). | `CrearRutaCommandHandler` + `Repartidor.AsignarRuta` + índice único filtrado |
-| I12 ★ | El endpoint de integración es idempotente: reprocesar el mismo `PaquetesListosParaEntrega` no duplica paquetes ni pisa su estado de asignación. | `IPaqueteRecibidoStore.UpsertAsync` |
+| I12 ★ | El consumo de `paquetes.listos` es idempotente: reprocesar el mismo `PaquetesListosParaEntrega` no duplica paquetes ni pisa su estado de asignación. | `IPaqueteRecibidoStore.UpsertAsync` |
 | I13 | `Cancelar` solo se admite desde `PENDIENTE` o `EN_CAMINO`, con motivo obligatorio. | `RutaEntrega.Cancelar` |
 | I14 | Toda parada conserva el `pacienteId` y el `contratoCateringId` del paquete que la originó, y ambos viajan sin transformación en `EntregaConfirmada` e `IncidenciaEntregaRegistrada`. | `PaqueteParaRuta` + constructor de `ParadaEntrega` |
+| I15 | Las paradas de un contrato o de una fecha cancelada solo se retiran de una ruta `PENDIENTE`, y nunca una parada resuelta. | `RutaEntrega.RetirarParadas` |
 
 ## 5. Arquitectura
 
 Cuatro proyectos en `src/`, con dependencias **en cadena y en una sola dirección**: todo
-apunta hacia el dominio, nunca al revés (§17 `docs/DESIGN.md`, Fase 1). `Logistica.Domain`
+apunta hacia el dominio, nunca al revés (A1). `Logistica.Domain`
 no referencia nada de infraestructura, HTTP ni MediatR — solo `Joseco.DDD.Core`, salvo los
 `record : DomainEvent` de sus propios eventos.
 
@@ -314,17 +315,17 @@ flowchart TD
 
 `Infrastructure` depende de `Application` (no al revés) porque los handlers de las **queries**
 de lectura viven en `Infrastructure/Queries/` mientras que el `record` de cada query se declara
-en `Application` — la única excepción consciente al reparto de capas (§12.8 del maestro,
+en `Application` — la única excepción consciente al reparto de capas (A2,
 justificada porque el mapeo a DTO necesita EF Core materializado, no traducido a SQL).
 
 ## 6. Endpoints de la API
 
 Siete controllers, todos finos: arman el `command` o la `query`, lo envían por MediatR y
 devuelven el resultado. El happy path responde siempre `200 OK` con el recurso como lo devuelve
-su lectura (S27): registrar un repartidor devuelve `RepartidorDto`, y crear una ruta y cada
+su lectura (A5): registrar un repartidor devuelve `RepartidorDto`, y crear una ruta y cada
 comando sobre ella o sus paradas devuelven `RutaDetalleDto`, nunca un id suelto ni un cuerpo
 vacío. Cualquier otro código lo produce el middleware de excepciones con `{codigo, mensaje}` y el
-catálogo común de `REGLAS-MINIMAS.md` §2.2: un id que no existe es 400 con el código de su
+catálogo común de errores (D2.1): un id que no existe es 400 con el código de su
 entidad, un id mal formado es 400 `ID_INVALIDO` y el 404 queda solo para un path inexistente
 (§11 y §13 `docs/DESIGN.md`).
 
@@ -345,14 +346,14 @@ entidad, un id mal formado es 400 `ID_INVALIDO` y el 404 queda solo para un path
 | Reportar una incidencia en una parada | HU-41 | `POST` | `/api/rutas/{rutaId}/paradas/{paradaId}/incidencia` |
 | Consultar el estado en vivo de las entregas del día | HU-42 | `GET` | `/api/entregas?fecha=` |
 | Consultar el historial de constancias | HU-44 | `GET` | `/api/constancias?desde=&hasta=&pacienteId=` |
-| Servir la evidencia subida (guardada en PostgreSQL, S25) | soporte de RN-16 | `GET` | `/evidencias/{evidenciaId}` |
+| Servir la evidencia subida (guardada en PostgreSQL) | soporte de RN-16 | `GET` | `/evidencias/{evidenciaId}` |
 
 El lote de BC5 (`paquetes.listos`, HU-37, idempotente por I12) no llega por HTTP sino por RabbitMQ (§7).
 
-### Roles por endpoint (REGLAS-MINIMAS S3, S20)
+### Roles por endpoint (S3)
 
 El rol viaja en el claim `rol` del JWT que emite el API Gateway, y el servicio vuelve a validar el token.
-El gateway aplica la misma matriz (`ms-api-gateway/MsApiGateway/matriz-roles.json`) antes de reenviar.
+El gateway aplica la misma matriz de roles antes de reenviar.
 
 | Método y ruta | Roles |
 |---|---|
@@ -367,7 +368,7 @@ El gateway aplica la misma matriz (`ms-api-gateway/MsApiGateway/matriz-roles.jso
 
 Un token con más de un claim `rol` no tiene ninguno: todo endpoint con roles responde 403
 `ACCESO_DENEGADO`, igual que el gateway. El paciente que pide una evidencia ajena recibe el
-mismo 403 `ACCESO_DENEGADO` (S26).
+mismo 403 `ACCESO_DENEGADO` (D2.1).
 
 `confirmar` e `incidencia` son los **únicos dos** endpoints `multipart/form-data` del
 microservicio; todos los demás son JSON. El detalle de cuerpos y códigos de error de cada uno
@@ -375,42 +376,47 @@ está en `docs/DESIGN.md` §11.
 
 ## 7. Eventos de integración
 
-BC6 se comunica exclusivamente por eventos, publicados **in-process con MediatR** (no hay bus
-de mensajería todavía — es un punto de corte deliberado, §10 del maestro).
+BC6 se comunica exclusivamente por eventos, por RabbitMQ: exchange topic `nurtricenter.events`, cola
+propia `ms-logistica.eventos` con su DLQ `ms-logistica.eventos.dlq` (M1–M3). Publica con
+Transactional Outbox (M4) y consume con inbox atómico (M5); no hay HTTP entre microservicios (A4).
+El detalle está en `docs/DESIGN.md` §9 y §21.
 
-**Entrante**
+**Entrantes**
 
-| Evento | Origen → Destino | Dispara | Idempotencia |
+| Routing key | Origen | Efecto | Idempotencia |
 |---|---|---|---|
-| `PaquetesListosParaEntrega` | BC5 → BC6 | `POST /api/integracion/paquetes-listos` | por `paqueteId` (I12) |
+| `paquetes.listos` | BC5 | Registra los paquetes por asignar (HU-37) | por `paqueteId` (I12) |
+| `contrato.cancelado` | BC3 | Retira de las rutas `PENDIENTE` y descarta los paquetes de un contrato de catering (I15) | solo retira lo pendiente |
+| `calendario.cancelado` | BC4 | Igual, para las fechas canceladas de un paciente (I15) | solo retira lo pendiente |
+
+Cada productor conserva su estilo de nombres y BC6 acepta camelCase y snake_case (M7). Un
+payload que incumple el contrato va directo a la DLQ; un fallo transitorio se reintenta una vez (M3).
 
 **Salientes**
 
-| Evento | Origen → Destino | Se publica al… |
+| Routing key | Destino | Se publica al… |
 |---|---|---|
-| `RutaOptimizadaGenerada` | BC6 → consumidor externo (hoy ninguno lo consume) | optimizar una ruta |
-| `EntregaConfirmada` | BC6 → BC1 | confirmar una entrega |
-| `IncidenciaEntregaRegistrada` | BC6 → BC1, BC4 | reportar una incidencia |
+| `ruta.optimizada` | informativo (M8) | optimizar una ruta |
+| `entrega.confirmada` | BC1 (lo registra en log) | confirmar una entrega |
+| `incidencia_entrega.registrada` | BC1, BC4 (repone un día con `PAQUETE_DANADO`, RN-23) | reportar una incidencia |
 
-**Los tres payloads salientes son los del catálogo `../../ESTADO-IMPLEMENTACION.md` §5 (G1), campo por
-campo, sin aplanar.** `EntregaConfirmada` lleva la constancia como objeto **anidado**, con
-`coordenadasConfirmacion` presente en el contrato aunque su valor sea `null`.
-`IncidenciaEntregaRegistrada` lleva `urlFoto`: son **diez** campos, no nueve. Cada uno de los
-tres está cubierto por su propio test de contrato en `Logistica.Application.Tests`, incluidos
-los casos de campo opcional en `null`.
+**Los payloads salientes son los del catálogo de eventos del sistema, campo por campo, sin
+aplanar.** `entrega.confirmada` lleva la constancia como objeto **anidado**, con
+`coordenadasConfirmacion` presente aunque su valor sea `null`. `incidencia_entrega.registrada`
+lleva `urlFoto`: son **diez** campos, no nueve. Cada evento tiene su test de serialización en
+`Logistica.Application.Tests`, incluidos los campos opcionales en `null`.
 
-**Contract testing (Pact).** Además de esos tests de serialización, `tests/Logistica.ContractTests`
-verifica con **PactNet 5** el acuerdo real con las otras dos puntas del sistema (`DESIGN.md` §15.5): como **consumidor** de `ms-produccion-alimentos` (`PaquetesListosParaEntrega`, message
-pact real, pasa por el handler real) y como **proveedor** de `ms-pacientes`
-(`EntregaConfirmada` + `IncidenciaEntregaRegistrada`) y `ms-catering`
-(`IncidenciaEntregaRegistrada`) — estos dos últimos por **Pact HTTP** sobre un shim de solo test
-(`tests/Logistica.ContractTests/Testing/PactProviderHost.cs`), porque PactNet 5.0.0/5.0.1 tiene
-un bug abierto que bloquea la verificación de proveedor en modo mensaje
-([pact-net#558](https://github.com/pact-foundation/pact-net/issues/558), ver `LOG-INC-2` en
-`../../INCOHERENCIAS.md`). Los pactos de esos dos pares se autoran en este repositorio como "bootstrap" en nombre
-del consumidor externo, hasta que ese repositorio implemente su propia suite. Ejecutar:
-`dotnet test --filter Capa=Contrato`. Pares e interacciones: `docs/DESIGN.md` §15.5.
-Intercambio de pactos con los repositorios hermanos: `scripts/publicar-pacts.ps1`.
+**Contract testing (Pact).** `tests/Logistica.ContractTests` verifica con **PactNet 5** el acuerdo
+con las otras puntas (`DESIGN.md` §15.5): como **consumidor** de `ms-produccion-alimentos`
+(`PaquetesListosParaEntrega`, message pact que pasa por el handler real) y como **proveedor** de
+`ms-pacientes` (`EntregaConfirmada` + `IncidenciaEntregaRegistrada`) y `ms-catering`
+(`IncidenciaEntregaRegistrada`). Los dos pares de proveedor usan **Pact HTTP** sobre un shim de solo
+test (`tests/Logistica.ContractTests/Testing/PactProviderHost.cs`), porque PactNet 5.0.1 no verifica
+*message pacts* como proveedor
+([pact-net#558](https://github.com/pact-foundation/pact-net/issues/558)). Sus pactos se autoran
+aquí como "bootstrap" en nombre del consumidor hasta que este publique el suyo. Ejecutar:
+`dotnet test --filter Capa=Contrato`. Intercambio de pactos con los otros repositorios:
+`scripts/publicar-pacts.ps1`.
 
 ## 8. Algoritmo de optimización
 
@@ -435,13 +441,13 @@ detalle completo, con las alternativas descartadas y su costo, está en §18.2 `
 Tres niveles, cada uno con su orquestador de generación (`/unit-tests`, `/integration-tests`,
 `/contract-tests`), su regla (`.claude/rules/*-tests.md`) y su sección del plan de pruebas:
 
-| Nivel | Casos | Plan | Comando |
-|---|---|---|---|
-| Unit (Domain + Application) | 119 + 44 | `docs/DESIGN.md` §15.1–15.2 | `dotnet test --filter Capa=Unit` |
-| Integración (F1–F8: ruta optimizada, confirmación, incidencia, inbox atómico, cancelaciones, evidencias, errores, auditoría) | 33 | `docs/DESIGN.md` §15.4 | `dotnet test --filter Capa=Integracion` (requiere Docker) |
-| Contrato (Pact) | 4 (1 consumidor real + 3 proveedor vía shim) | `docs/DESIGN.md` §15.5 | `dotnet test --filter Capa=Contrato` |
+| Nivel | Plan | Comando |
+|---|---|---|
+| Unit (Domain + Application) | `docs/DESIGN.md` §15.1–15.3 | `dotnet test --filter Capa=Unit` |
+| Integración (F1–F10: ruta optimizada, confirmación, incidencia, inbox atómico, cancelaciones, evidencias, errores, auditoría, respuestas, outbox atómico) | `docs/DESIGN.md` §15.4 | `dotnet test --filter Capa=Integracion` (requiere Docker) |
+| Contrato (Pact: 1 consumidor + pares de proveedor vía shim) | `docs/DESIGN.md` §15.5 | `dotnet test --filter Capa=Contrato` |
 
-**Cobertura:** 93.8% líneas / 93.7% ramas sobre Domain+Application (umbral exigido: 80%).
+**Cobertura:** umbral exigido de 80 % de líneas sobre Domain + Application (`docs/DESIGN.md` §15.6).
 Reporte HTML completo en `docs/testing/coverage/index.html`; regenerar con
 `powershell -File scripts/test-cobertura.ps1`.
 
@@ -469,8 +475,8 @@ docker compose up -d
 dotnet run --project src/Logistica.WebApi
 ```
 
-Con la API arriba, correr la colección `../../ms-api-gateway/pruebas/postman/NUR-TRICENTER-Defensa.postman_collection.json` o el script
-`../../ms-api-gateway/pruebas/flujo-e2e.ps1`, **de arriba a abajo, de una sola pasada, contra base limpia**: el orden de las peticiones es
+Con la API arriba, correr la colección `NUR-TRICENTER-Defensa` o el script `pruebas/flujo-e2e.ps1`
+del repositorio `ms-api-gateway`, **de arriba a abajo, de una sola pasada, contra base limpia**: el orden de las peticiones es
 parte de lo que demuestra — I11 no distingue un ensayo anterior de la demo, y en trozos el
 lote de paquetes y las rutas que depende de él quedan inconsistentes.
 

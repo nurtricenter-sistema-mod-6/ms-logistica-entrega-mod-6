@@ -7,14 +7,14 @@ paths:
 
 Genéricas para los seis microservicios de NUR-TRICENTER. No nombran pares, eventos,
 Value Objects ni códigos de error de ningún microservicio en particular: esos datos se
-leen en tiempo de ejecución del catálogo `../../ESTADO-IMPLEMENTACION.md` §5 (forma de los eventos, G1), y de `docs/DESIGN.md` §15.5 del
+leen en tiempo de ejecución de `docs/DESIGN.md` §9 (forma de los eventos) y §15.5 del
 repositorio donde se esté trabajando. Cada regla tiene un ID estable (`CT-xx`) que no se
 renumera.
 
 ## CT-01 · Mecanismo por defecto: message pacts de PactNet 5, sin broker
 
-El mecanismo por defecto es un *message pact* de PactNet 5 (`DESIGN.md` §15.5,
-INC-S39). Sin Pact Broker: el intercambio entre repositorios es multi-repo, por copia de
+El mecanismo por defecto es un *message pact* de PactNet 5 (`DESIGN.md` §15.5).
+Sin Pact Broker: el intercambio entre repositorios es multi-repo, por copia de
 archivo (`scripts/publicar-pacts.ps1`). Nombre de archivo:
 `pacts/<Consumidor>-<Proveedor>.json`.
 
@@ -39,11 +39,8 @@ detrás de un endpoint HTTP synthetic. Nunca se añade un endpoint de producció
 
 **Por qué:** acuerdo de proyecto tras verificar en código que la verificación de
 proveedor de PactNet 5 en modo mensaje puede estar bloqueada por un bug ajeno al
-repositorio (ver `LOG-INC-2` en `../../INCOHERENCIAS.md`). La
-alternativa HTTP ya estaba prevista como salida de emergencia en las decisiones del proyecto
-(INC-S39): «si el docente exige HTTP, esta es la alternativa, y se implementa sobre el
-mismo par mínimo» — aquí se reutiliza esa misma alternativa técnica, con una causa
-distinta (un bug verificado, no una exigencia del docente).
+repositorio: PactNet 5.0.1 no verifica *message pacts* como proveedor (`DESIGN.md` §15.5). La
+alternativa HTTP sobre el mismo par mínimo es la única salida técnica admitida.
 
 ## CT-03 · El shim HTTP nunca sustituye al traductor real
 
@@ -101,7 +98,7 @@ existiendo: prueban el lado propio; Pact prueba el acuerdo entre los dos».
 Toda clase de test de este nivel lleva `[Trait("Capa", "Contrato")]`.
 
 **Por qué:** es el trait que permite `dotnet test --filter Capa=Contrato`
-(`CLAUDE.md`, «Pruebas (módulo 4)»).
+(`CLAUDE.md`, «Pruebas»).
 
 ## CT-08 · Pactos "bootstrap": rotulado obligatorio
 
@@ -142,8 +139,8 @@ de un par, esta vez organizado por rol (consumidor/proveedor) en vez de por fluj
 
 Ninguna aserción usa FluentAssertions ni ninguna otra librería de aserciones.
 
-**Por qué:** `CLAUDE.md`, «Pruebas (módulo 4)» — «Aserciones con `Assert` de xUnit.
-Nada de FluentAssertions (INC-S38)».
+**Por qué:** `CLAUDE.md`, «Pruebas» — «Aserciones con `Assert` de xUnit.
+Nada de FluentAssertions».
 
 ## CT-12 · Qué no se prueba en este nivel
 

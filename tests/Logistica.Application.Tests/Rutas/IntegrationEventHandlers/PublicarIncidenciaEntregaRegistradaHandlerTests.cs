@@ -72,6 +72,6 @@ public class PublicarIncidenciaEntregaRegistradaHandlerTests
 
         // Assert
         var evento = Assert.IsType<IncidenciaEntregaRegistradaIntegrationEvent>(publisher.Publicado);
-        Assert.Null(evento.UrlFoto); // campo presente, valor null (§9.14 del maestro)
+        Assert.Null(evento.UrlFoto); // campo presente, valor null
     }
 }

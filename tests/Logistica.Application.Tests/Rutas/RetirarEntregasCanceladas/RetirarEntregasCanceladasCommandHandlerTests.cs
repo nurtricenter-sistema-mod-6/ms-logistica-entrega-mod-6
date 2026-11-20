@@ -6,7 +6,7 @@ using Logistica.Domain.Shared;
 
 namespace Logistica.Application.Tests.Rutas.RetirarEntregasCanceladas;
 
-// §9.2.2 DESIGN.md (plan de adecuacion S15): a cancelled contract or delivery date discards
+// §9.2.2 DESIGN.md: a cancelled contract or delivery date discards
 // unassigned packages and removes pending stops from PENDIENTE routes (I15). EN_CAMINO is untouched.
 [Trait("Capa", "Unit")]
 public class RetirarEntregasCanceladasCommandHandlerTests

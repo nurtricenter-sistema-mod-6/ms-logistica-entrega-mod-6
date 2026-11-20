@@ -32,7 +32,7 @@ public class ManejadoresCancelacionTests
     [Fact]
     public async Task ContratoCancelado_en_snake_case_envia_el_comando_por_contrato()
     {
-        // Arrange: INC-36 (M7), the consumer tolerates both styles
+        // Arrange: M7, the consumer tolerates both styles
         var sender = new SenderFake();
         var json = $$"""{"contrato_id":"{{ContratoId}}","paciente_id":"{{PacienteId}}","tipo_servicio":"CATERING","fecha_cancelacion":"2026-09-20"}""";
 
@@ -95,7 +95,7 @@ public class ManejadoresCancelacionTests
     [Fact]
     public async Task CalendarioCancelado_en_camelCase_envia_el_comando_por_paciente_y_fechas()
     {
-        // Arrange: INC-36 (M7), the consumer tolerates both styles
+        // Arrange: M7, the consumer tolerates both styles
         var sender = new SenderFake();
         var json = $$"""{"calendarioId":"{{Guid.NewGuid()}}","pacienteId":"{{PacienteId}}","fechasCanceladas":["2026-09-27","2026-09-28"]}""";
 

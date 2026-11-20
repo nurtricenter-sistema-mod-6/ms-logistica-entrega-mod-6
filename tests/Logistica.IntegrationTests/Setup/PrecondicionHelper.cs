@@ -14,7 +14,7 @@ namespace Logistica.IntegrationTests.Setup;
 /// </summary>
 public static class PrecondicionHelper
 {
-    // S27 (A5): a create answers the resource as its GET returns it, not a bare id; the tests read
+    // A5: a create answers the resource as its GET returns it, not a bare id; the tests read
     // the id from the body.
     public static async Task<Guid> LeerIdAsync(HttpResponseMessage response, string propiedad) =>
         (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty(propiedad).GetGuid();

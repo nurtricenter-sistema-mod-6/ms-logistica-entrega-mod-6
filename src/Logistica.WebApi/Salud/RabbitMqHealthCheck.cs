@@ -5,7 +5,7 @@ using Microsoft.Extensions.Options;
 namespace Logistica.WebApi.Salud;
 
 /// <summary>
-/// H2 (REGLAS-MINIMAS, L50 #13): /health comprueba que la conexión compartida con RabbitMQ
+/// H2: /health comprueba que la conexión compartida con RabbitMQ
 /// esté abierta o se pueda abrir. Con RabbitMq:Habilitado=false (tests, sin broker) no hay
 /// relay ni consumidor que vigilar y la instancia no se marca como caída.
 /// </summary>

@@ -11,5 +11,5 @@ public sealed record PaqueteRecibidoDto(
     EtiquetaDto Etiqueta,
     DateOnly FechaEntrega,
     EstadoAsignacion Estado,
-    DateTimeOffset FechaCreacion, // S23: Bolivia time (UTC-4)
+    DateTimeOffset FechaCreacion, // D8: Bolivia time (UTC-4)
     DateTimeOffset FechaModificacion);

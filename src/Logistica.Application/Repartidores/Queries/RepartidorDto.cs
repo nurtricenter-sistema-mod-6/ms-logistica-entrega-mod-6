@@ -8,5 +8,5 @@ public sealed record RepartidorDto(
     string Placa,
     int CapacidadPaquetes,
     bool Disponible,
-    DateTimeOffset FechaCreacion, // S23: Bolivia time (UTC-4)
+    DateTimeOffset FechaCreacion, // D8: Bolivia time (UTC-4)
     DateTimeOffset FechaModificacion);

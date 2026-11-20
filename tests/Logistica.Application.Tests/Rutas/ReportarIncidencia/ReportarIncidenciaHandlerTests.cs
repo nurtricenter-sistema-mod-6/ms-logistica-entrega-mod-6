@@ -35,7 +35,7 @@ public class ReportarIncidenciaHandlerTests
 
         // Act
         var excepcion = await Assert.ThrowsAsync<DomainException>(() =>
-            handler.Handle(command, CancellationToken.None)); // busqueda de raiz -> 400 (S27)
+            handler.Handle(command, CancellationToken.None)); // busqueda de raiz -> 400 (D2.1)
 
         // Assert
         Assert.Equal("RUTA_NO_ENCONTRADA", excepcion.Error.Code);
@@ -62,7 +62,7 @@ public class ReportarIncidenciaHandlerTests
 
         // Act
         var excepcion = await Assert.ThrowsAsync<DomainException>(() =>
-            handler.Handle(command, CancellationToken.None)); // D-09, INC-1 Opcion A (§19.2 DESIGN.md)
+            handler.Handle(command, CancellationToken.None)); // D-09 (§19.2 DESIGN.md)
 
         // Assert
         Assert.Equal("EVIDENCIA_EXTENSION_NO_PERMITIDA", excepcion.Error.Code);
@@ -84,7 +84,7 @@ public class ReportarIncidenciaHandlerTests
         var handler = new ReportarIncidenciaCommandHandler(rutas, evidencias, unitOfWork, Reloj);
 
         var parada = ruta.Paradas.Single();
-        var archivoGrande = new MemoryStream(new byte[6 * 1024 * 1024]); // > 5 MB (D-09, INC-1 Opcion A)
+        var archivoGrande = new MemoryStream(new byte[6 * 1024 * 1024]); // > 5 MB (D-09)
         var command = new ReportarIncidenciaCommand(
             ruta.RutaId.Value, parada.ParadaId.Value, MotivoIncidencia.DIRECCION_NO_ENCONTRADA,
             "No se hallo la direccion", archivoGrande, "foto.jpg");
@@ -160,7 +160,7 @@ public class ReportarIncidenciaHandlerTests
     [Fact]
     public async Task Handle_con_reloj_inyectado_fecha_la_incidencia_con_ese_instante()
     {
-        // Arrange — S21 (INC-9): the instant comes from the injected clock, never from DateTime.UtcNow
+        // Arrange — D7: the instant comes from the injected clock, never from DateTime.UtcNow
         var ahora = new DateTimeOffset(2025, 6, 15, 18, 30, 0, TimeSpan.Zero); // 2025-06-15T18:30:00Z
         var ruta = RutaEntregaBuilder.EnCamino();
         var rutas = new RutaEntregaRepositoryFake();

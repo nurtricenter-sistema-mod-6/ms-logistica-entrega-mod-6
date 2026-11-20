@@ -5,7 +5,7 @@ using MediatR;
 namespace Logistica.Application.Rutas.RetirarEntregasCanceladas;
 
 // calendario.cancelado (ms-catering, snake_case, catalogo §5): the listed dates of this patient
-// are no longer delivered (§9.2.2 DESIGN.md). M7 (INC-36): camelCase is read as well.
+// are no longer delivered (§9.2.2 DESIGN.md). M7: camelCase is read as well.
 public sealed class CalendarioCanceladoManejador(ISender sender) : IManejadorEventoIntegracion
 {
     public string RoutingKey => "calendario.cancelado";

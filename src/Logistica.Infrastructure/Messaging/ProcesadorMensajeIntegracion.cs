@@ -66,7 +66,7 @@ public sealed class ProcesadorMensajeIntegracion(
 
             return ResultadoProcesamiento.Confirmado;
         }
-        // M3 (INC-28): a payload that breaks the contract, including one a business rule rejects
+        // M3: a payload that breaks the contract, including one a business rule rejects
         // (DomainException), goes straight to the DLQ: retrying it would fail the same way.
         catch (Exception ex) when (ex is JsonException or ArgumentException or FormatException or DomainException)
         {

@@ -9,7 +9,7 @@ public sealed class ParadaEntregaConfig : IEntityTypeConfiguration<ParadaEntrega
 {
     public void Configure(EntityTypeBuilder<ParadaEntrega> builder)
     {
-        Auditoria.Configurar(builder); // S23 (§14.2.5)
+        Auditoria.Configurar(builder); // D8 (§14.2.5)
 
         // CHECK de I5 (D-08, §14.3 DESIGN.md): la exclusion mutua entre constancia e incidencia
         // no esta respaldada solo por el codigo del agregado, sino tambien por el esquema.
@@ -76,7 +76,7 @@ public sealed class ParadaEntregaConfig : IEntityTypeConfiguration<ParadaEntrega
 
         // ConstanciaEntrega: OwnsOne OPCIONAL (0..1), SIN configuracion especial — nada de
         // IsRequired(false), nada de tabla aparte. EF Core trata una fila con las columnas del
-        // owned type en null como "sin instancia" (§12.3 del maestro, §14.4 DESIGN.md).
+        // owned type en null como "sin instancia" (§14.4 DESIGN.md).
         builder.OwnsOne(p => p.Constancia, constancia =>
         {
             constancia.Property(c => c.Tipo).HasColumnName("constancia_tipo").HasConversion<string>();

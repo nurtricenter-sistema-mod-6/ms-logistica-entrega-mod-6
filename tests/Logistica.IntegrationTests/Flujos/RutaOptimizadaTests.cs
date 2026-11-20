@@ -189,7 +189,7 @@ public sealed class RutaOptimizadaTests
         };
         var crearResponse = await _client.PostAsJsonAsync("/api/rutas", crearBody);
 
-        // Assert — HTTP 400 (IT-05, IT-06; S27 decision (a): ErrorType.NotFound -> 400)
+        // Assert — HTTP 400 (IT-05, IT-06; D2.1: ErrorType.NotFound -> 400)
         Assert.Equal(HttpStatusCode.BadRequest, crearResponse.StatusCode);
 
         // Assert — codigo exacto del catalogo (IT-06): RepartidorErrors.NoEncontrado()

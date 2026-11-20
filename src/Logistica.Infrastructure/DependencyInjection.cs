@@ -20,7 +20,7 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddLogisticaInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
-        services.TryAddSingleton(TimeProvider.System); // S21/S23: injectable clock
+        services.TryAddSingleton(TimeProvider.System); // D7: injectable clock
         services.AddDbContext<LogisticaDbContext>(options =>
             options.UseNpgsql(configuration.GetConnectionString("Postgres")));
 
@@ -28,11 +28,10 @@ public static class DependencyInjection
         services.AddScoped<IRepartidorRepository, RepartidorRepository>();
         services.AddScoped<IPaqueteRecibidoStore, PaqueteRecibidoStore>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
-        services.AddScoped<IEvidenciaStorage, PostgresEvidenciaStorage>(); // S25: same commit as the aggregate
+        services.AddScoped<IEvidenciaStorage, PostgresEvidenciaStorage>(); // same commit as the aggregate
 
-        // DESIGN.md §21 (Modulo 5): RabbitMQ (exchange topic nurtricenter.events) con
-        // Transactional Outbox para publicar y un consumidor con inbox idempotente en lugar de
-        // POST /api/integracion/paquetes-listos. No hay HTTP entre microservicios.
+        // DESIGN.md §21: RabbitMQ (exchange topic nurtricenter.events) con Transactional Outbox
+        // para publicar y un consumidor con inbox idempotente. No hay HTTP entre microservicios (A4).
         services.Configure<RabbitMqOptions>(configuration.GetSection("RabbitMq"));
         services.AddSingleton<RabbitMqConexion>();
         services.AddSingleton<RabbitMqPublicador>();

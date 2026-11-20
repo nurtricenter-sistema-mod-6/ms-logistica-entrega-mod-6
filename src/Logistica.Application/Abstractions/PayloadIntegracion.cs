@@ -4,7 +4,7 @@ using System.Text.Json.Nodes;
 
 namespace Logistica.Application.Abstractions;
 
-// REGLAS-MINIMAS M7 (INC-36): every event keeps its producer's style (.NET camelCase, Python
+// M7: every event keeps its producer's style (.NET camelCase, Python
 // snake_case) and the consumer tolerates both. The payload's property names are rewritten from
 // snake_case to camelCase and then read with the web defaults (case-insensitive), so one record
 // reads `paciente_id`, `pacienteId` and `PacienteId` alike.

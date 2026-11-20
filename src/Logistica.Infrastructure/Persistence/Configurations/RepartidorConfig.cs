@@ -8,7 +8,7 @@ public sealed class RepartidorConfig : IEntityTypeConfiguration<Repartidor>
 {
     public void Configure(EntityTypeBuilder<Repartidor> builder)
     {
-        Auditoria.Configurar(builder); // S23 (§14.2.5)
+        Auditoria.Configurar(builder); // D8 (§14.2.5)
 
         builder.ToTable("repartidores");
 

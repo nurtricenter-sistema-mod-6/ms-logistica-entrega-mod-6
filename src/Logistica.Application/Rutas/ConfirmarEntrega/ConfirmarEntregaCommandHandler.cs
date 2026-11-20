@@ -8,8 +8,8 @@ using MediatR;
 namespace Logistica.Application.Rutas.ConfirmarEntrega;
 
 // §10.1 DESIGN.md: la unica invariante que corresponde aqui es EVIDENCIA_ARCHIVO_REQUERIDO
-// (RN-16). I4 e I5 se delegan integros en el dominio. El guard de extension/tamano (D-09,
-// INC-1 Opcion A) vive en EvidenciaArchivoValidator.
+// (RN-16). I4 e I5 se delegan integros en el dominio. El guard de extension/tamano (D-09)
+// vive en EvidenciaArchivoValidator.
 internal sealed class ConfirmarEntregaCommandHandler(
     IRutaEntregaRepository rutas,
     IEvidenciaStorage evidencias,
@@ -24,13 +24,13 @@ internal sealed class ConfirmarEntregaCommandHandler(
         if (request.Archivo is null)
             throw new DomainException(RutaErrors.EvidenciaArchivoRequerido()); // RN-16
 
-        EvidenciaArchivoValidator.Validar(request.Archivo, request.NombreArchivo); // D-09, INC-1 Opcion A
+        EvidenciaArchivoValidator.Validar(request.Archivo, request.NombreArchivo); // D-09
 
         var ruta = await rutas.GetByIdAsync(request.RutaId)
             ?? throw new DomainException(RutaErrors.RutaNoEncontrada());
 
         // La evidencia se registra PRIMERO para obtener la URL con la que se construye el VO
-        // (§12.2). El storage solo la agrega a la unidad de trabajo (S25): si el dominio rechaza
+        // (§12.2). El storage solo la agrega a la unidad de trabajo: si el dominio rechaza
         // la transicion mas abajo, no hay commit y no queda ninguna evidencia guardada.
         var urlEvidencia = await evidencias.GuardarAsync(
             request.Archivo, request.ParadaId, request.NombreArchivo ?? string.Empty, cancellationToken);
@@ -40,7 +40,7 @@ internal sealed class ConfirmarEntregaCommandHandler(
             : null;
 
         var constancia = ConstanciaEntrega.Crear(
-            reloj.GetUtcNow().UtcDateTime, request.Tipo, // S21 (INC-9): injected clock
+            reloj.GetUtcNow().UtcDateTime, request.Tipo, // D7: injected clock
             urlEvidencia, request.ReceptorNombre, coordenadasConfirmacion);
 
         ruta.ConfirmarEntrega(ParadaId.From(request.ParadaId), constancia); // I4, I5 en Domain

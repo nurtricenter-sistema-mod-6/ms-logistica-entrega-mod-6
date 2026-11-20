@@ -9,7 +9,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Logistica.IntegrationTests.Flujos;
 
-// §14.2.5 DESIGN.md (plan de adecuacion S23): what is created or modified carries its creation
+// §14.2.5 DESIGN.md (D8): what is created or modified carries its creation
 // and modification dates, stored as an instant and returned in Bolivia time (UTC-4).
 [Trait("Capa", "Integracion")]
 [Trait("Flujo", "F8-Auditoria")]
@@ -83,7 +83,7 @@ public sealed class AuditoriaTests : IClassFixture<LogisticaWebApplicationFactor
     [Fact]
     public async Task Confirmar_una_entrega_devuelve_la_hora_de_la_constancia_en_hora_de_Bolivia()
     {
-        // Arrange — INC-9 (option C): stamped with the injected clock, returned at UTC-4 like the audit dates
+        // Arrange — D7: stamped with the injected clock, returned at UTC-4 like the audit dates
         _reloj.Ahora = Creacion;
         var (rutaId, paradaId) = await RutaEnCaminoAsync();
         using var form = new MultipartFormDataContent
@@ -107,7 +107,7 @@ public sealed class AuditoriaTests : IClassFixture<LogisticaWebApplicationFactor
     [Fact]
     public async Task Reportar_una_incidencia_devuelve_su_hora_en_hora_de_Bolivia()
     {
-        // Arrange — INC-9 (option C)
+        // Arrange
         _reloj.Ahora = Creacion;
         var (rutaId, paradaId) = await RutaEnCaminoAsync();
         using var form = new MultipartFormDataContent

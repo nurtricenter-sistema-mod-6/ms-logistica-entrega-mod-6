@@ -82,7 +82,7 @@ public sealed class RutasController(ISender sender) : ControllerBase
         return Content(html, "text/html");
     }
 
-    // S27 (A5): every write answers the route as GET /api/rutas/{id} returns it.
+    // A5: every write answers the route as GET /api/rutas/{id} returns it.
     private async Task<ActionResult<RutaDetalleDto>> RutaAsync(Guid rutaId, CancellationToken ct) =>
         Ok(await sender.Send(new GetRutaByIdQuery(rutaId), ct));
 }

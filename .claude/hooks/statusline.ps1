@@ -1,4 +1,4 @@
-# statusline.ps1  ·  statusLine de tipo command
+# statusline.ps1  -  statusLine de tipo command
 $ErrorActionPreference = 'SilentlyContinue'
 $d = [Console]::In.ReadToEnd() | ConvertFrom-Json
 

@@ -7,8 +7,7 @@ using Logistica.Domain.Shared;
 namespace Logistica.Application.Tests.Rutas.IntegrationEventHandlers;
 
 // §8.3 DESIGN.md, catálogo de eventos (ESTADO-IMPLEMENTACION.md §5): traductor de EntregaConfirmada (dominio) a
-// EntregaConfirmadaIntegrationEvent (integracion). La constancia viaja ANIDADA (§9 del maestro,
-// CLAUDE.md) y coordenadasConfirmacion existe en el payload aunque valga null.
+// EntregaConfirmadaIntegrationEvent (integracion). La constancia viaja ANIDADA y coordenadasConfirmacion existe en el payload aunque valga null.
 [Trait("Capa", "Unit")]
 public class PublicarEntregaConfirmadaHandlerTests
 {
@@ -71,6 +70,6 @@ public class PublicarEntregaConfirmadaHandlerTests
 
         // Assert
         var evento = Assert.IsType<EntregaConfirmadaIntegrationEvent>(publisher.Publicado);
-        Assert.Null(evento.Constancia.CoordenadasConfirmacion); // campo presente, valor null (§9 del maestro)
+        Assert.Null(evento.Constancia.CoordenadasConfirmacion); // campo presente, valor null
     }
 }

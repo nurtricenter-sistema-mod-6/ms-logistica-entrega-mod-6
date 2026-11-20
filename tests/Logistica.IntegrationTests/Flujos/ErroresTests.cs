@@ -5,7 +5,7 @@ using Logistica.IntegrationTests.Setup;
 
 namespace Logistica.IntegrationTests.Flujos;
 
-// §11.9 DESIGN.md (REGLAS-MINIMAS D2, plan de adecuacion S19): malformed client input is a 4xx
+// §11.9 DESIGN.md (D2): malformed client input is a 4xx
 // with {codigo, mensaje}, never a 500 and never an empty body.
 [Trait("Capa", "Integracion")]
 [Trait("Flujo", "F7-Errores")]
@@ -57,7 +57,7 @@ public sealed class ErroresTests : IClassFixture<LogisticaWebApplicationFactory>
         // Act
         var response = await _client.GetAsync("/api/rutas/no-es-guid");
 
-        // Assert: S27 (T31), 404 is only for a path that does not exist
+        // Assert: D2.1, 404 is only for a path that does not exist
         await AfirmarAsync(response, HttpStatusCode.BadRequest, "ID_INVALIDO");
     }
 
@@ -102,7 +102,7 @@ public sealed class ErroresTests : IClassFixture<LogisticaWebApplicationFactory>
         // Act
         var response = await _client.GetAsync($"/api/rutas/{Guid.Parse("d0000000-0000-4000-8000-000000000001")}");
 
-        // Assert: S27 decision (a), a well-formed id that does not exist is 400 with the entity code
+        // Assert: D2.1, a well-formed id that does not exist is 400 with the entity code
         await AfirmarAsync(response, HttpStatusCode.BadRequest, "RUTA_NO_ENCONTRADA");
     }
 
@@ -151,7 +151,7 @@ public sealed class ErroresTests : IClassFixture<LogisticaWebApplicationFactory>
     [Fact]
     public async Task Get_con_token_de_varios_roles_devuelve_403_aunque_uno_sea_admin()
     {
-        // Arrange: S8 (REGLAS-MINIMAS, L50 #17), a token with more than one rol keeps none,
+        // Arrange: S8, a token with more than one rol keeps none,
         // the same as the gateway
         _client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue(
             "Bearer", TokenDePrueba.GenerarConRoles(["paciente", "admin"]));

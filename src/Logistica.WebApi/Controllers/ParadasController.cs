@@ -34,7 +34,7 @@ public sealed class ParadasController(ISender sender) : ControllerBase
                 request.Longitud),
             ct);
 
-        // S27 (A5): the write answers the route as GET /api/rutas/{id} returns it.
+        // A5: the write answers the route as GET /api/rutas/{id} returns it.
         return Ok(await sender.Send(new GetRutaByIdQuery(rutaId), ct));
     }
 
@@ -52,7 +52,7 @@ public sealed class ParadasController(ISender sender) : ControllerBase
                 request.Archivo?.FileName),
             ct);
 
-        // S27 (A5): the write answers the route as GET /api/rutas/{id} returns it.
+        // A5: the write answers the route as GET /api/rutas/{id} returns it.
         return Ok(await sender.Send(new GetRutaByIdQuery(rutaId), ct));
     }
 }

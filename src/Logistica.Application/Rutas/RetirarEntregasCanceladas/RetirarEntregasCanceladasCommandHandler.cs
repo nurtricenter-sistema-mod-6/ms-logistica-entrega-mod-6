@@ -7,7 +7,7 @@ using MediatR;
 
 namespace Logistica.Application.Rutas.RetirarEntregasCanceladas;
 
-// §9.2.2 DESIGN.md (plan de adecuacion S15). Idempotent: a second cancellation finds the
+// §9.2.2 DESIGN.md. Idempotent: a second cancellation finds the
 // packages already DESCARTADO and the stops already gone, so it changes nothing.
 internal sealed class RetirarEntregasCanceladasCommandHandler(
     IPaqueteRecibidoStore paquetesRecibidos,

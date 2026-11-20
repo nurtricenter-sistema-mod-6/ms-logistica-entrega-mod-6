@@ -5,7 +5,7 @@ namespace Logistica.Infrastructure.Persistence;
 
 public sealed class UnitOfWork(LogisticaDbContext context, IPublisher publisher) : IUnitOfWork
 {
-    // §12.6 del maestro, §14.4 DESIGN.md: recoge los DomainEvents del ChangeTracker, los limpia,
+    // §14.4 DESIGN.md: recoge los DomainEvents del ChangeTracker, los limpia,
     // los publica por MediatR y SOLO ENTONCES llama a SaveChangesAsync. La limpieza antes de
     // publicar evita que un evento se emita dos veces si una politica vuelve a tocar la misma
     // entidad. Las politicas de liberacion mutan un Repartidor ya trackeado por este mismo

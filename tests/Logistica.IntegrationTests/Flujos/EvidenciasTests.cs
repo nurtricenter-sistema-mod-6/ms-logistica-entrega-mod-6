@@ -10,9 +10,9 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Logistica.IntegrationTests.Flujos;
 
-// §11.7 DESIGN.md (INC-5, plan de adecuacion S1/T1): delivery evidences are personal data and
+// §11.7 DESIGN.md (S5): delivery evidences are personal data and
 // the proof behind a claim (RN-16), so they are served only to authorized users.
-// S25 (§14.2.6, §18.3): the evidence is a row of the `evidencias` table, written in the same
+// §14.2.6, §18.3: the evidence is a row of the `evidencias` table, written in the same
 // SaveChanges as the constancia or incidencia, and served from there.
 [Trait("Capa", "Integracion")]
 [Trait("Flujo", "F6-Evidencias")]
@@ -207,7 +207,7 @@ public sealed class EvidenciasTests : IClassFixture<LogisticaWebApplicationFacto
 
         // Assert
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-        Assert.Equal("ACCESO_DENEGADO", await CodigoAsync(response)); // S26, T31: one 403 code in every service
+        Assert.Equal("ACCESO_DENEGADO", await CodigoAsync(response)); // D2.1: one 403 code in every service
     }
 
     [Fact]
@@ -221,7 +221,7 @@ public sealed class EvidenciasTests : IClassFixture<LogisticaWebApplicationFacto
 
         // Assert
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-        Assert.Equal("ACCESO_DENEGADO", await CodigoAsync(response)); // S26, T31: one 403 code in every service
+        Assert.Equal("ACCESO_DENEGADO", await CodigoAsync(response)); // D2.1: one 403 code in every service
     }
 
     [Fact]
@@ -235,7 +235,7 @@ public sealed class EvidenciasTests : IClassFixture<LogisticaWebApplicationFacto
 
         // Assert
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-        Assert.Equal("ACCESO_DENEGADO", await CodigoAsync(response)); // S26, T31: one 403 code in every service
+        Assert.Equal("ACCESO_DENEGADO", await CodigoAsync(response)); // D2.1: one 403 code in every service
     }
 
     [Fact]
@@ -261,7 +261,7 @@ public sealed class EvidenciasTests : IClassFixture<LogisticaWebApplicationFacto
         // Act
         var response = await _admin.GetAsync($"/evidencias/{id}");
 
-        // Assert: INC-27, a malformed id is the generic D2.1 case, like any other route id (S27)
+        // Assert: a malformed id is the generic D2.1 case, like any other route id
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         var cuerpo = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement;
         Assert.Equal("ID_INVALIDO", cuerpo.GetProperty("codigo").GetString());
@@ -274,7 +274,7 @@ public sealed class EvidenciasTests : IClassFixture<LogisticaWebApplicationFacto
         // Act
         var response = await _admin.GetAsync("/evidencias/c0000000-0000-4000-8000-0000000000ff");
 
-        // Assert: S27 decision (a), 404 is only for a path that does not exist
+        // Assert: D2.1, 404 is only for a path that does not exist
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal("EVIDENCIA_NO_ENCONTRADA", await CodigoAsync(response));
     }

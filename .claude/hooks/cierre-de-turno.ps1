@@ -1,4 +1,4 @@
-# cierre-de-turno.ps1  ·  Stop
+# cierre-de-turno.ps1  -  Stop
 # 1) formatea  2) compila y no deja terminar el turno si falla  3) recuerda incoherencias abiertas
 $ErrorActionPreference = 'Continue'
 $raiz = $env:CLAUDE_PROJECT_DIR
@@ -49,11 +49,14 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 # --- 3. Protocolo de incoherencias ---
-$inc = Join-Path $raiz '..\..\INCOHERENCIAS.md'  # registro unico del repositorio
+# INCOHERENCIAS.md lives at the root of this repository and only exists after the first entry.
+$inc = Join-Path $raiz 'INCOHERENCIAS.md'
 if (Test-Path $inc) {
-    $abiertas = (Select-String -Path $inc -Pattern 'Estado:\*\*\s*ABIERTA' -AllMatches).Count
+    # The template inside <!-- --> uses the same field names as a real entry: drop it before counting.
+    $texto = [regex]::Replace((Get-Content -Path $inc -Raw -Encoding UTF8), '(?s)<!--.*?-->', '')
+    $abiertas = [regex]::Matches($texto, 'Estado:\*\*\s*ABIERTA').Count
     if ($abiertas -gt 0) {
-        @{ systemMessage = "Recordatorio: $abiertas incoherencia(s) ABIERTA(s) en INCOHERENCIAS.md (raiz del repositorio). No se cierran solas y no las cierra Claude." } | ConvertTo-Json
+        @{ systemMessage = "Recordatorio: $abiertas incoherencia(s) ABIERTA(s) en INCOHERENCIAS.md. No se cierran solas y no las cierra Claude." } | ConvertTo-Json
         exit 0
     }
 }

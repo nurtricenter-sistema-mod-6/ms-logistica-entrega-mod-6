@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace Logistica.WebApi.Middleware;
 
-// §11.9 DESIGN.md (S19): the single writer of the {codigo, mensaje} error body.
+// §11.9 DESIGN.md (D2): the single writer of the {codigo, mensaje} error body.
 public static class RespuestasDeError
 {
     private static readonly JsonSerializerOptions SerializerOptions = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };

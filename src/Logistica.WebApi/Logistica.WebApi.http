@@ -4,18 +4,18 @@
 @host = http://localhost:5060
 @token = pegar-aqui-el-token-de-admin
 
-### /health es anónimo: {estado, componentes[{nombre, estado}]} con la base y el broker (H2, S27)
+### /health es anónimo: {estado, componentes[{nombre, estado}]} con la base y el broker (H2, A5)
 GET {{host}}/health
 
 ### Repartidores (admin)
 GET {{host}}/api/repartidores?disponibles=true
 Authorization: Bearer {{token}}
 
-### Id mal formado en la ruta → 400 ID_INVALIDO (T31)
+### Id mal formado en la ruta → 400 ID_INVALIDO (D2.1)
 GET {{host}}/api/rutas/no-es-guid
 Authorization: Bearer {{token}}
 
-### Ruta que no existe → 400 RUTA_NO_ENCONTRADA (S27: el 404 es solo para un path inexistente)
+### Ruta que no existe → 400 RUTA_NO_ENCONTRADA (D2.1: el 404 es solo para un path inexistente)
 GET {{host}}/api/rutas/d0000000-0000-4000-8000-000000000001
 Authorization: Bearer {{token}}
 

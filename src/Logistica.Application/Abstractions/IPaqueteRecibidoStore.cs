@@ -6,7 +6,7 @@ namespace Logistica.Application.Abstractions;
 // un agregado y no debe presentarse como tal.
 public interface IPaqueteRecibidoStore
 {
-    // I12: si el paqueteId ya existe, no hace nada — ni inserta ni actualiza (Infrastructure, fase 4)
+    // I12: si el paqueteId ya existe, no hace nada — ni inserta ni actualiza
     public Task UpsertAsync(PaqueteRecibido paquete, CancellationToken ct = default);
 
     // Todos los POR_ASIGNAR SIN filtrar por fecha, a proposito: con ese pool completo,

@@ -17,13 +17,13 @@ public sealed class ParadaEntrega : Entity
     public ConstanciaEntrega? Constancia { get; private set; }
     public IncidenciaEntrega? Incidencia { get; private set; }
 
-    // S23 (§14.2.5 DESIGN.md): set by the persistence layer on insert and on every update.
+    // D8 (§14.2.5 DESIGN.md): set by the persistence layer on insert and on every update.
     public DateTimeOffset FechaCreacion { get; private set; }
     public DateTimeOffset FechaModificacion { get; private set; }
 
     private ParadaEntrega() { } // EF Core
 
-    // Ningun Guid externo llega al constructor de un agregado (§5.3, JOSECO §2.3): se genera aqui.
+    // Ningun Guid externo llega al constructor de un agregado (§5.3; Joseco rechaza Guid.Empty): se genera aqui.
     internal ParadaEntrega(PaqueteParaRuta paquete) : base(Guid.NewGuid())
     {
         PaqueteId = paquete.PaqueteId;

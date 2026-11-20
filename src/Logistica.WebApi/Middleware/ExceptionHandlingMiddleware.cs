@@ -6,14 +6,14 @@ using Npgsql;
 
 namespace Logistica.WebApi.Middleware;
 
-// §11.9 DESIGN.md (REGLAS-MINIMAS D2, plan de adecuacion S19): the only place where an exception
+// §11.9 DESIGN.md (D2): the only place where an exception
 // becomes an HTTP error. No client input produces a 500; every error answers {codigo, mensaje}.
-// The generic cases use the common catalog (S27, REGLAS-MINIMAS §2.2 D2.1), same as ms-contratos.
-// - DomainException: its ErrorType decides the status (NotFound and Problem: S27, 400 and 409;
+// The generic cases use the common catalog (D2.1), identical in every service.
+// - DomainException: its ErrorType decides the status (NotFound and Problem: 400 and 409;
 //   404 is only for a path that does not exist, never 422).
-// - AccesoDenegadoException: 403 ACCESO_DENEGADO (resource of someone else; S26, T31).
+// - AccesoDenegadoException: 403 ACCESO_DENEGADO (resource of someone else; D2.1).
 // - Body too large (Kestrel or the multipart form limit): 413.
-// - ArgumentException: 400 VALOR_INVALIDO (INC-S2, Joseco's Entity(Guid.Empty)), without the
+// - ArgumentException: 400 VALOR_INVALIDO (Joseco's Entity(Guid.Empty)), without the
 //   exception text.
 // - DbUpdateConcurrencyException: 409 CONFLICTO_DE_CONCURRENCIA.
 // - DbUpdateException: race against a unique index or FK -> 409; text/number out of range -> 400.
@@ -50,7 +50,7 @@ public sealed class ExceptionHandlingMiddleware(RequestDelegate next, ILogger<Ex
         }
         catch (ArgumentException ex)
         {
-            // INC-S2 safety net: Joseco's Entity(Guid.Empty) throws ArgumentException, not DomainException.
+            // Safety net: Joseco's Entity(Guid.Empty) throws ArgumentException, not DomainException.
             logger.LogWarning(ex, "ArgumentException traducida a 400 (INC-S2)");
             await EscribirAsync(context, ErroresGenericos.ValorInvalido);
         }
@@ -113,9 +113,9 @@ public sealed class ExceptionHandlingMiddleware(RequestDelegate next, ILogger<Ex
     {
         ErrorType.Validation => StatusCodes.Status400BadRequest,
         ErrorType.Failure => StatusCodes.Status400BadRequest,
-        ErrorType.NotFound => StatusCodes.Status400BadRequest, // S27: 404 is only for a path that does not exist
+        ErrorType.NotFound => StatusCodes.Status400BadRequest, // D2.1: 404 is only for a path that does not exist
         ErrorType.Conflict => StatusCodes.Status409Conflict,
-        ErrorType.Problem => StatusCodes.Status409Conflict, // S19: business errors are 400 or 409, never 422
+        ErrorType.Problem => StatusCodes.Status409Conflict, // D2: business errors are 400 or 409, never 422
         _ => StatusCodes.Status400BadRequest
     };
 

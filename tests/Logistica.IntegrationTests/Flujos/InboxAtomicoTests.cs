@@ -10,7 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Logistica.IntegrationTests.Flujos;
 
-// REGLAS-MINIMAS M5 (plan de adecuacion S5): the inbox mark and the handler effect are one
+// M5: the inbox mark and the handler effect are one
 // transaction. A handler that writes and then fails must leave no trace, so the redelivery
 // can apply the effect from scratch.
 [Trait("Capa", "Integracion")]
@@ -95,7 +95,7 @@ public sealed class InboxAtomicoTests : IClassFixture<LogisticaWebApplicationFac
     [Fact]
     public async Task Procesar_payload_que_viola_una_regla_de_dominio_va_directo_a_la_DLQ_sin_reintento()
     {
-        // Arrange: INC-28, a DomainException is a contract violation, not a transient failure (M3)
+        // Arrange: a DomainException is a contract violation, not a transient failure (M3)
         var procesador = _factory.Services.GetRequiredService<ProcesadorMensajeIntegracion>();
 
         // Act

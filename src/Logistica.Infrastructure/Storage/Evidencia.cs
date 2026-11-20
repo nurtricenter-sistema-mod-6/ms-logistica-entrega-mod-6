@@ -2,7 +2,7 @@ using System.Security.Cryptography;
 
 namespace Logistica.Infrastructure.Storage;
 
-// S25 (§14.2.6, §18.3 DESIGN.md): the binary evidence behind a constancia or an incidencia.
+// §14.2.6, §18.3 DESIGN.md: the binary evidence behind a constancia or an incidencia.
 // A persistence record, not an aggregate: the domain only knows the URL. Immutable once
 // created; LogisticaDbContext rejects any update or delete of a row.
 public sealed class Evidencia

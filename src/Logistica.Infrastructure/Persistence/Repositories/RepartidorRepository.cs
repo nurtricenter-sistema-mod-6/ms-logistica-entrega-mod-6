@@ -19,7 +19,7 @@ public sealed class RepartidorRepository(LogisticaDbContext context) : IRepartid
 
     public async Task AddAsync(Repartidor entity) => await context.Repartidores.AddAsync(entity);
 
-    // I11 (§5.3, §12.5 del maestro): el id tipado COMPLETO en el Where, nunca .Value == guidSuelto.
+    // I11 (§5.3): el id tipado COMPLETO en el Where, nunca .Value == guidSuelto.
     public Task<bool> TieneRutaActivaAsync(RepartidorId repartidorId) =>
         context.Rutas.AnyAsync(r =>
             r.RepartidorId == repartidorId &&

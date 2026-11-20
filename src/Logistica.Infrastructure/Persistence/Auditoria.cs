@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Logistica.Infrastructure.Persistence;
 
-// S23 (§14.2.5 DESIGN.md): creation and modification dates of every creatable or modifiable
+// D8 (§14.2.5 DESIGN.md): creation and modification dates of every creatable or modifiable
 // table. Postgres stores the instant in UTC (timestamptz); reads present it in Bolivia time.
 internal static class Auditoria
 {
@@ -27,7 +27,7 @@ internal static class Auditoria
             if (entrada.Metadata.FindProperty(Creacion) is null)
                 continue;
 
-            // Create-only tables (evidencias, S25) carry fecha_creacion without fecha_modificacion.
+            // Create-only tables (evidencias) carry fecha_creacion without fecha_modificacion.
             var tieneModificacion = entrada.Metadata.FindProperty(Modificacion) is not null;
 
             switch (entrada.State)

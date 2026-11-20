@@ -21,7 +21,7 @@ public sealed class RutaEntrega : AggregateRoot
     public int TiempoEstimadoMin { get; private set; }
     public IReadOnlyCollection<ParadaEntrega> Paradas => _paradas.AsReadOnly();
 
-    // S23 (§14.2.5 DESIGN.md): set by the persistence layer on insert and on every update.
+    // D8 (§14.2.5 DESIGN.md): set by the persistence layer on insert and on every update.
     public DateTimeOffset FechaCreacion { get; private set; }
     public DateTimeOffset FechaModificacion { get; private set; }
 
@@ -55,7 +55,7 @@ public sealed class RutaEntrega : AggregateRoot
 
     // RN-15, HU-38, §12.4: vecino mas cercano sobre distancia haversine.
     //
-    // Pseudocodigo de §12.4 (transcrito antes de escribir C#, §17 fase 2):
+    // Pseudocodigo de §12.4:
     //
     //   requiere: Estado == PENDIENTE                                    // I3
     //
@@ -82,8 +82,7 @@ public sealed class RutaEntrega : AggregateRoot
     //
     // El C# de abajo sigue este pseudocodigo paso a paso, sin desviaciones.
     // D-02 (§19.1): el punto de partida es el `origen` EXPLICITO del parametro,
-    // nunca `_paradas` (o su copia) en el orden en que llego el lote de BC5 —
-    // eso es lo que NUR-TRICENTER hacia mal y esta especificacion corrige.
+    // nunca `_paradas` (o su copia) en el orden en que llego el lote de BC5.
     public void Optimizar(DireccionGeo origen)
     {
         if (Estado != EstadoRuta.PENDIENTE)

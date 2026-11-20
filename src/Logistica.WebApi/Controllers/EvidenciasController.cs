@@ -6,9 +6,9 @@ using Microsoft.Net.Http.Headers;
 
 namespace Logistica.WebApi.Controllers;
 
-// §11.7 DESIGN.md (INC-5): the URL that travels in constancia.urlEvidencia and
+// §11.7 DESIGN.md: the URL that travels in constancia.urlEvidencia and
 // incidencia.urlFoto, behind authentication. Patients only see their own stops.
-// S25: the evidence comes from PostgreSQL; ETag = SHA-256 of the immutable content.
+// The evidence comes from PostgreSQL; ETag = SHA-256 of the immutable content.
 [ApiController]
 [Authorize(Roles = "admin,repartidor,paciente")]
 [Route("evidencias")]

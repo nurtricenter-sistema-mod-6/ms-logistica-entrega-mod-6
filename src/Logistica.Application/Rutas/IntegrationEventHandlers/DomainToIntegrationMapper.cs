@@ -52,7 +52,7 @@ internal static class DomainToIntegrationMapper
             constancia.UrlEvidencia,
             constancia.ReceptorNombre,
             constancia.FechaHora,
-            // El campo EXISTE en el payload aunque valga null (§9 del maestro)
+            // El campo EXISTE en el payload aunque valga null
             constancia.CoordenadasConfirmacion is null ? null : ACoordenadasDto(constancia.CoordenadasConfirmacion));
 
     private static DireccionGeoDto ADireccionGeoDto(DireccionGeo direccion) =>

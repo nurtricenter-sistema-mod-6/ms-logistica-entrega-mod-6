@@ -36,7 +36,7 @@ builder.Services.AddMediatR(cfg => cfg.RegisterServicesFromAssemblies(
     typeof(ProcesarPaquetesListosCommand).Assembly,
     typeof(LogisticaDbContext).Assembly));
 
-// Seguridad (Modulo 5): el token lo emite el API Gateway (POST /auth/login) y aqui se vuelve
+// Seguridad (S2, S6): el token lo emite el API Gateway (POST /auth/login) y aqui se vuelve
 // a validar con el mismo secreto, issuer y audience, para que nadie se salte el Gateway
 // llamando directo a este puerto. El rol viaja en el claim "rol".
 var jwt = builder.Configuration.GetSection("Jwt");
@@ -60,10 +60,10 @@ builder.Services
             NameClaimType = "name",
             ClockSkew = TimeSpan.FromSeconds(30),
         };
-        // §11.9 (S19, S27): 401 and 403 also answer {codigo, mensaje} with the common catalog.
+        // §11.9 (D2, D2.1): 401 and 403 also answer {codigo, mensaje} with the common catalog.
         options.Events = new JwtBearerEvents
         {
-            // S8 (REGLAS-MINIMAS, L50 #17): a token with more than one rol keeps none, so every
+            // S8: a token with more than one rol keeps none, so every
             // endpoint with roles answers 403, the same as the gateway.
             OnTokenValidated = context =>
             {
@@ -84,8 +84,8 @@ builder.Services
         };
     });
 
-// §11.9 (S19, S27): a body, query or route value that does not bind answers 400 {codigo, mensaje}.
-// A malformed route or query id is ID_INVALIDO (T31: no :guid constraints, so it is never a 404);
+// §11.9 (D2, D2.1): a body, query or route value that does not bind answers 400 {codigo, mensaje}.
+// A malformed route or query id is ID_INVALIDO (no :guid constraints, so it is never a 404);
 // a body field is SOLICITUD_INVALIDA.
 // SuppressMapClientErrors: the framework 4xx without a body (415) are written by
 // UseStatusCodePages with the common catalog, not as a ProblemDetails.
@@ -108,13 +108,13 @@ builder.Services.Configure<Microsoft.AspNetCore.Mvc.ApiBehaviorOptions>(options 
             : ErroresGenericos.CampoInvalido(campo));
     };
 });
-// S8 (REGLAS-MINIMAS): every endpoint requires authentication unless it is declared anonymous
+// S8: every endpoint requires authentication unless it is declared anonymous
 // (only /health).
 builder.Services.AddAuthorization(options =>
     options.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
 
 // Service Discovery: se registra en Consul con health check a GET /health.
-// H2 (REGLAS-MINIMAS, L50 #13): the database and the broker, with the common RespuestaSalud JSON.
+// H2: the database and the broker, with the common RespuestaSalud JSON.
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<LogisticaDbContext>(RespuestaSalud.BaseDeDatos)
     .AddCheck<RabbitMqHealthCheck>(RespuestaSalud.Broker, timeout: TimeSpan.FromSeconds(3));
@@ -128,7 +128,7 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
-// §12.12 del maestro: migraciones automaticas en Development. En Docker (Production) se
+// Migraciones automaticas en Development. En Docker (Production) se
 // activan con Database:MigrarAlArrancar.
 if (app.Environment.IsDevelopment() || app.Configuration.GetValue("Database:MigrarAlArrancar", false))
 {
@@ -137,10 +137,10 @@ if (app.Environment.IsDevelopment() || app.Configuration.GetValue("Database:Migr
     db.Database.Migrate();
 }
 
-// §11.9 (S19): first in the pipeline, so every failure below it answers {codigo, mensaje}.
+// §11.9 (D2): first in the pipeline, so every failure below it answers {codigo, mensaje}.
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 
-// §11.9 (S19, S27): an error produced by the framework without a body (path that does not
+// §11.9 (D2, D2.1): an error produced by the framework without a body (path that does not
 // exist, method not allowed, content type) also answers {codigo, mensaje} from the catalog.
 app.UseStatusCodePages(context =>
 {

@@ -62,10 +62,10 @@ public static class RutaErrors
         new("EVIDENCIA_NO_ENCONTRADA", "No se encontró la evidencia solicitada", ErrorType.NotFound); // §11.7 — lanzado desde GetEvidenciaHandler, Infrastructure/Queries
 
     public static Error EvidenciaExtensionNoPermitida() =>
-        new("EVIDENCIA_EXTENSION_NO_PERMITIDA", "La extensión del archivo de evidencia no está permitida", ErrorType.Validation); // D-09 (§19.2) — INC-1, Opcion A: lanzado desde Application
+        new("EVIDENCIA_EXTENSION_NO_PERMITIDA", "La extensión del archivo de evidencia no está permitida", ErrorType.Validation); // D-09 (§19.2): lanzado desde Application
 
     public static Error EvidenciaTamanoExcedido() =>
-        new("EVIDENCIA_TAMANO_EXCEDIDO", "El archivo de evidencia excede el tamaño máximo permitido", ErrorType.Validation); // D-09 (§19.2) — INC-1, Opcion A: lanzado desde Application
+        new("EVIDENCIA_TAMANO_EXCEDIDO", "El archivo de evidencia excede el tamaño máximo permitido", ErrorType.Validation); // D-09 (§19.2): lanzado desde Application
 
     public static Error RangoFechasInvalido() =>
         new("RANGO_FECHAS_INVALIDO", "La fecha 'desde' no puede ser posterior a la fecha 'hasta'", ErrorType.Validation);

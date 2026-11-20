@@ -20,7 +20,7 @@ public sealed class LogisticaWebApplicationFactory : WebApplicationFactory<Progr
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
-        // Modulo 5: sin broker ni Consul en los tests; los eventos se capturan en memoria.
+        // Sin broker ni Consul en los tests; los eventos se capturan en memoria.
         builder.UseSetting("RabbitMq:Habilitado", "false");
         builder.UseSetting("ServiceDiscovery:ServiceId", "");
 
@@ -40,7 +40,7 @@ public sealed class LogisticaWebApplicationFactory : WebApplicationFactory<Progr
         });
     }
 
-    // Modulo 5: los endpoints exigen el JWT del API Gateway; el cliente de pruebas lleva uno de admin.
+    // Los endpoints exigen el JWT del API Gateway; el cliente de pruebas lleva uno de admin.
     protected override void ConfigureClient(HttpClient client)
     {
         base.ConfigureClient(client);

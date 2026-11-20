@@ -15,6 +15,6 @@ public sealed record PaqueteRecibido
     public EtiquetaPaquete Etiqueta { get; init; } = null!;
     public DateOnly FechaEntrega { get; init; } // tomada de la raiz del evento (I10)
     public EstadoAsignacion Estado { get; init; }
-    public DateTimeOffset FechaCreacion { get; init; } // S23 (§14.2.5): set by the persistence layer
+    public DateTimeOffset FechaCreacion { get; init; } // D8 (§14.2.5): set by the persistence layer
     public DateTimeOffset FechaModificacion { get; init; }
 }

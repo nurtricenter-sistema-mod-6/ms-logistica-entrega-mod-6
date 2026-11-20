@@ -27,6 +27,6 @@ public sealed record IncidenciaEntrega
         return new IncidenciaEntrega(fechaHora, motivo, descripcion, urlFoto);
     }
 
-    // Regla de owned types (§12.3 del maestro): una instancia no se comparte entre dos dueños
+    // Regla de owned types: una instancia no se comparte entre dos dueños
     public IncidenciaEntrega Clonar() => new(FechaHora, Motivo, Descripcion, UrlFoto);
 }

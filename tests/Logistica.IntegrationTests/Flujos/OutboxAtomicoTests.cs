@@ -15,7 +15,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Logistica.IntegrationTests.Flujos;
 
-// REGLAS-MINIMAS M4 / K4 (plan de adecuacion P9): the outbox row is written in the same
+// M4 / K4: the outbox row is written in the same
 // transaction as the aggregate. Unlike the other flows, this class keeps the REAL
 // OutboxIntegrationEventPublisher (no capturing publisher) and reads outbox_messages from
 // PostgreSQL. The relay (OutboxPublisherBackgroundService) stays off: RabbitMq:Habilitado=false.

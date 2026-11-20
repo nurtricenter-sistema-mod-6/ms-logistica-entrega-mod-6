@@ -3,7 +3,7 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 
 namespace Logistica.WebApi.Salud;
 
-// H2 (REGLAS-MINIMAS, S27): /health responde el mismo JSON en todos los servicios,
+// H2, A5: /health responde el mismo JSON en todos los servicios,
 // 200 o 503, sin descripciones ni excepciones (no expone el detalle de la falla).
 public static class RespuestaSalud
 {

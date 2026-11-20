@@ -1,8 +1,8 @@
 # ms-logistica-entrega (BC6: Logística de Entrega) con su propia base PostgreSQL 16.
 # Requiere la infraestructura del grupo (Consul, RabbitMQ, API Gateway) en la red nurtricenter_net:
-#   cd ../../ms-api-gateway && docker compose up -d --build
+#   primero docker compose up -d --build en el repositorio ms-api-gateway.
 # Luego:  docker compose up -d --build
-# El sistema completo se levanta desde ms-api-gateway/docker-compose.sistema.yml.
+# El sistema completo se levanta con docker-compose.sistema.yml del repositorio ms-api-gateway.
 name: ms-logistica-entrega
 
 services:

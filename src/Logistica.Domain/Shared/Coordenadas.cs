@@ -26,6 +26,6 @@ public sealed record Coordenadas
         return new Coordenadas(latitud, longitud);
     }
 
-    // D-05 (§19.4 del DESIGN.md): Clonar() en todos los VO de varios campos, por conformidad con §12.3 del maestro
+    // D-05 (§19.4 del DESIGN.md): Clonar() en todos los VO de varios campos (regla de owned types)
     public Coordenadas Clonar() => new(Latitud, Longitud);
 }

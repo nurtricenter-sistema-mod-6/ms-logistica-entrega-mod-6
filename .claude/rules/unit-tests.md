@@ -26,7 +26,7 @@ infraestructura real es §13.4, un nivel distinto.
 Toda clase de test de este nivel lleva `[Trait("Capa", "Unit")]`.
 
 **Por qué:** es el trait que permite `dotnet test --filter Capa=Unit`, tal como lo
-fija `CLAUDE.md` en «Pruebas (módulo 4)».
+fija `CLAUDE.md` en «Pruebas».
 
 ## UT-03 · AAA, un comportamiento por test
 
@@ -43,7 +43,7 @@ El nombre del método sigue el patrón `Metodo_Escenario_Resultado`. Si el test
 verifica una invariante, el código va en el nombre y se repite en un comentario con
 el formato de `CLAUDE.md`, por ejemplo `// I4 (RN-16)`. Los códigos de invariante
 (`Ixx`) y de regla de negocio (`RN-xx`) se copian literalmente de `docs/DESIGN.md`
-§6 y de las reglas del caso de estudio (`../../CASO-DE-ESTUDIO.md`); nunca se inventan ni se renumeran.
+§4 y §6; nunca se inventan ni se renumeran.
 
 **Por qué:** `DESIGN.md` §15.1 pide que «el nombre del test cita el código de la
 invariante, de modo que una invariante sin test es visible por ausencia», y
@@ -89,9 +89,7 @@ regla de negocio que lo generó.
 ## UT-09 · Serialización de eventos de integración
 
 Por cada evento de integración que el repositorio publica, un test liviano de
-serialización que compare los campos contra la tabla del evento en el catálogo
-`../../ESTADO-IMPLEMENTACION.md` §5 (o la sección equivalente de `docs/DESIGN.md` que la detalla para este
-microservicio), **incluidos los campos opcionales presentes con valor `null`**. Los
+serialización que compare los campos contra la tabla del evento en `docs/DESIGN.md` §9, **incluidos los campos opcionales presentes con valor `null`**. Los
 objetos anidados del contrato no se aplanan.
 
 **Por qué:** `DESIGN.md` §15.3 — «un test liviano de serialización que verifique
@@ -144,8 +142,8 @@ este nivel.
 Ninguna aserción usa FluentAssertions ni ninguna otra librería de aserciones. Solo
 `Assert` de xUnit.
 
-**Por qué:** `CLAUDE.md`, «Pruebas (módulo 4)» — «Aserciones con `Assert` de xUnit.
-Nada de FluentAssertions (INC-S38)»: desde su versión 8, FluentAssertions es de
+**Por qué:** `CLAUDE.md`, «Pruebas» — «Aserciones con `Assert` de xUnit.
+Nada de FluentAssertions»: desde su versión 8, FluentAssertions es de
 licencia comercial.
 
 ## UT-15 · Nunca se toca `src/` para que un test pase
@@ -156,7 +154,7 @@ se aplica el protocolo de incoherencias de `CLAUDE.md`. Antes de registrar la
 incoherencia, se revisa `docs/DESIGN.md` §19: si coincide con una desviación `D-xx`
 ya documentada, la entrada la cita en vez de duplicarla.
 
-**Por qué:** `DESIGN.md` §15.8 — «un test nunca se hace pasar tocando `src/`. Si
+**Por qué:** `CLAUDE.md`, «Cómo trabajamos» — «un test nunca se hace pasar tocando `src/`. Si
 revela una contradicción con `DESIGN.md`, se aplica el protocolo de incoherencias».
 
 ## UT-16 · Ubicación en espejo de `src/`
@@ -166,7 +164,7 @@ Cada tipo bajo prueba en `src/<Proyecto>/<Carpeta>/Tipo.cs` tiene su test en
 
 **Por qué:** mantiene localizable, sin buscar, dónde vive el test de cualquier tipo
 de `src/`, siguiendo la organización por carpeta de caso de uso que fija `CLAUDE.md`
-en su sección «Estructura».
+en su sección «Capas y estructura».
 
 ## UT-17 · Cobertura ≥ 80 % de líneas sobre Domain + Application
 
@@ -175,4 +173,4 @@ La suite de este nivel, medida con `scripts/test-cobertura.ps1` y
 ensamblados `Domain` y `Application` del repositorio.
 
 **Por qué:** `DESIGN.md` §15.6 — «reporte oficial de unit tests: ≥ 80 % de líneas
-sobre `Domain` + `Application`» (INC-S40).
+sobre `Domain` + `Application`».

@@ -11,7 +11,7 @@ namespace Logistica.Infrastructure.Persistence;
 
 public sealed class LogisticaDbContext(DbContextOptions<LogisticaDbContext> options, TimeProvider? reloj = null) : DbContext(options)
 {
-    // S23 (§14.2.5): every SaveChanges stamps the audit dates, whoever calls it (UnitOfWork,
+    // D8 (§14.2.5): every SaveChanges stamps the audit dates, whoever calls it (UnitOfWork,
     // PaqueteRecibidoStore, the inbox).
     private readonly TimeProvider _reloj = reloj ?? TimeProvider.System;
 
@@ -29,7 +29,7 @@ public sealed class LogisticaDbContext(DbContextOptions<LogisticaDbContext> opti
         return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
     }
 
-    // S25 (§14.2.6): an evidence is the proof behind a claim (RN-16), so a stored row is never
+    // §14.2.6: an evidence is the proof behind a claim (RN-16), so a stored row is never
     // updated or deleted. Reaching this is a programming error, not a client input.
     private void RechazarCambiosEnEvidencias()
     {

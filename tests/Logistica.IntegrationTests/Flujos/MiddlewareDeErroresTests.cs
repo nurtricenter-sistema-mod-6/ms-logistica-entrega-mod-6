@@ -8,7 +8,7 @@ using Npgsql;
 
 namespace Logistica.IntegrationTests.Flujos;
 
-// S27 (REGLAS-MINIMAS D2.1): the generic cases a client cannot trigger over HTTP in the
+// D2.1: the generic cases a client cannot trigger over HTTP in the
 // TestServer (Kestrel limit, concurrency race, database down) are tested on the middleware:
 // same code and same message as the common catalog, identical to ms-contratos.
 [Trait("Capa", "Unit")]

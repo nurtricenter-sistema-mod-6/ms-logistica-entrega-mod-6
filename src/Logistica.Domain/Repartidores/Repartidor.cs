@@ -12,7 +12,7 @@ public sealed class Repartidor : AggregateRoot
     public Vehiculo Vehiculo { get; private set; } = null!;
     public bool Disponible { get; private set; }
 
-    // S23 (§14.2.5 DESIGN.md): set by the persistence layer on insert and on every update.
+    // D8 (§14.2.5 DESIGN.md): set by the persistence layer on insert and on every update.
     public DateTimeOffset FechaCreacion { get; private set; }
     public DateTimeOffset FechaModificacion { get; private set; }
 

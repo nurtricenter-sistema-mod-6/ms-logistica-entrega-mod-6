@@ -124,6 +124,21 @@
       }
     ],
 
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "powershell.exe",
+            "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
+                     "${CLAUDE_PROJECT_DIR}/.claude/hooks/chequeos-reglas.ps1"],
+            "statusMessage": "Revisando reglas en el archivo editado..."
+          }
+        ]
+      }
+    ],
+
     "Stop": [
       {
         "hooks": [

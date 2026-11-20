@@ -6,7 +6,7 @@ using Logistica.Domain.Tests.TestSupport;
 
 namespace Logistica.Domain.Tests.Rutas;
 
-// I15 (DESIGN.md §6.1, plan de adecuacion S15): stops of a cancelled contract or date leave a
+// I15 (DESIGN.md §6.1): stops of a cancelled contract or date leave a
 // route only while it is PENDIENTE; the route stops being optimized, and an emptied route is cancelled.
 [Trait("Capa", "Unit")]
 public class RutaEntregaRetiroParadasTests
