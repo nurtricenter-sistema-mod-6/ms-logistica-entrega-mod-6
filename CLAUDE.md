@@ -177,7 +177,7 @@ Ninguna entrada realista del cliente produce un 500, y eso se prueba con tests.
   broker disponible; una caída del broker no cuenta intentos.
 - M5: el Inbox (`message_id` + efecto) se guarda en una sola transacción. M6: los manejadores además son
   idempotentes.
-- M7: ids UUID en texto, fechas `YYYY-MM-DD`, coordenadas como número; cada evento conserva el estilo de
+- M7: ids UUID en texto, fechas de negocio `YYYY-MM-DD` (los instantes de auditoría, timestamp ISO 8601), coordenadas como número; cada evento conserva el estilo de
   su productor (.NET camelCase, Python snake_case) y el consumidor tolera los dos.
 - M8: todo evento tiene un consumidor con efecto o está marcado como informativo.
 
