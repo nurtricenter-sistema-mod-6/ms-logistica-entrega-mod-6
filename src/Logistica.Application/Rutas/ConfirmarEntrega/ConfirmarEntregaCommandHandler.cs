@@ -26,8 +26,10 @@ internal sealed class ConfirmarEntregaCommandHandler(
 
         EvidenciaArchivoValidator.Validar(request.Archivo, request.NombreArchivo); // D-09
 
-        var ruta = await rutas.GetByIdAsync(request.RutaId)
-            ?? throw new DomainException(RutaErrors.RutaNoEncontrada());
+        var ruta = await rutas.GetByIdAsync(request.RutaId);
+        request.Acceso?.Verificar(ruta?.RepartidorId.Value); // S4 (repartidor), before existence
+        if (ruta is null)
+            throw new DomainException(RutaErrors.RutaNoEncontrada());
 
         // La evidencia se registra PRIMERO para obtener la URL con la que se construye el VO
         // (§12.2). El storage solo la agrega a la unidad de trabajo: si el dominio rechaza

@@ -15,6 +15,7 @@ namespace Logistica.WebApi.Controllers;
 // RN-15 y no toca el dominio (§11.3).
 [ApiController]
 // HU-39: el repartidor consulta su ruta; crear, optimizar y cerrar rutas es del admin (AND con los de metodo).
+// S4: un repartidor solo inicia, lee y ve el mapa de SUS rutas (claim repartidor_id, AccesoARuta).
 [Authorize(Roles = "admin,repartidor")]
 [Route("api/rutas")]
 public sealed class RutasController(ISender sender) : ControllerBase
@@ -41,7 +42,7 @@ public sealed class RutasController(ISender sender) : ControllerBase
     [HttpPost("{id}/iniciar")]
     public async Task<ActionResult<RutaDetalleDto>> Iniciar(Guid id, CancellationToken ct)
     {
-        await sender.Send(new IniciarRutaCommand(id), ct);
+        await sender.Send(new IniciarRutaCommand(id, User.AccesoARuta()), ct);
         return await RutaAsync(id, ct);
     }
 
@@ -64,27 +65,27 @@ public sealed class RutasController(ISender sender) : ControllerBase
     [HttpGet("{id}")]
     public async Task<ActionResult<RutaDetalleDto>> ObtenerPorId(Guid id, CancellationToken ct)
     {
-        var ruta = await sender.Send(new GetRutaByIdQuery(id), ct);
+        var ruta = await sender.Send(new GetRutaByIdQuery(id, User.AccesoARuta()), ct);
         return Ok(ruta);
     }
 
     [HttpGet]
     public async Task<ActionResult<RutaDetalleDto>> ObtenerDelDia([FromQuery] Guid repartidorId, [FromQuery] DateOnly fecha, CancellationToken ct)
     {
-        var ruta = await sender.Send(new GetRutaDelDiaQuery(repartidorId, fecha), ct);
+        var ruta = await sender.Send(new GetRutaDelDiaQuery(repartidorId, fecha, User.AccesoARuta()), ct);
         return Ok(ruta);
     }
 
     [HttpGet("{id}/mapa")]
     public async Task<IActionResult> Mapa(Guid id, CancellationToken ct)
     {
-        var html = await sender.Send(new GetMapaRutaQuery(id), ct);
+        var html = await sender.Send(new GetMapaRutaQuery(id, User.AccesoARuta()), ct);
         return Content(html, "text/html");
     }
 
     // A5: every write answers the route as GET /api/rutas/{id} returns it.
     private async Task<ActionResult<RutaDetalleDto>> RutaAsync(Guid rutaId, CancellationToken ct) =>
-        Ok(await sender.Send(new GetRutaByIdQuery(rutaId), ct));
+        Ok(await sender.Send(new GetRutaByIdQuery(rutaId, User.AccesoARuta()), ct));
 }
 
 public sealed record CrearRutaRequest(DateOnly Fecha, Guid RepartidorId, IReadOnlyCollection<Guid> PaqueteIds);

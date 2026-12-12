@@ -1,5 +1,7 @@
 ﻿using Logistica.Application.Abstractions;
 using Logistica.Application.PaquetesRecibidos;
+using Joseco.DDD.Core.Results;
+using Logistica.Domain.Rutas;
 using Microsoft.EntityFrameworkCore;
 
 namespace Logistica.Infrastructure.Persistence;
@@ -35,8 +37,25 @@ public sealed class PaqueteRecibidoStore(LogisticaDbContext context) : IPaqueteR
             .Where(p => paqueteIds.Contains(p.PaqueteId))
             .ToListAsync(ct);
 
-    public Task MarcarAsignadosAsync(IReadOnlyCollection<Guid> paqueteIds, CancellationToken ct = default) =>
-        CambiarEstadoAsync(paqueteIds, EstadoAsignacion.ASIGNADO, ct);
+    // I9 (RN-17): only a package still POR_ASIGNAR can be assigned. CrearRutaCommandHandler read
+    // the pool earlier without tracking; if another route took a package since then, this tracked
+    // read no longer finds it. The xmin token (PaqueteRecibidoConfig) covers the window between
+    // this read and the commit.
+    public async Task MarcarAsignadosAsync(IReadOnlyCollection<Guid> paqueteIds, CancellationToken ct = default)
+    {
+        if (paqueteIds.Count == 0)
+            return;
+
+        var filas = await context.PaquetesRecibidos
+            .Where(p => paqueteIds.Contains(p.PaqueteId) && p.Estado == EstadoAsignacion.POR_ASIGNAR)
+            .ToListAsync(ct);
+
+        if (filas.Count != paqueteIds.Distinct().Count())
+            throw new DomainException(RutaErrors.PaqueteYaAsignado()); // I9 (RN-17)
+
+        foreach (var fila in filas)
+            context.Entry(fila).CurrentValues.SetValues(new { Estado = EstadoAsignacion.ASIGNADO });
+    }
 
     public Task MarcarPorAsignarAsync(IReadOnlyCollection<Guid> paqueteIds, CancellationToken ct = default) =>
         CambiarEstadoAsync(paqueteIds, EstadoAsignacion.POR_ASIGNAR, ct);

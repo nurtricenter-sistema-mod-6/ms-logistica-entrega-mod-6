@@ -1,4 +1,5 @@
 using Joseco.DDD.Core.Results;
+using Logistica.Application.Abstractions;
 using Logistica.Application.Rutas.ReportarIncidencia;
 using Logistica.Application.Tests.TestSupport;
 using Logistica.Domain.Rutas;
@@ -42,6 +43,33 @@ public class ReportarIncidenciaHandlerTests
         Assert.Equal(ErrorType.NotFound, excepcion.Error.Type);
         Assert.False(evidencias.Llamado); // sin efectos (UT-06)
         Assert.False(unitOfWork.Committed);
+    }
+
+    [Fact]
+    public async Task Handle_ruta_de_otro_repartidor_lanza_AccesoDenegado_sin_efectos()
+    {
+        // Arrange
+        var ruta = RutaEntregaBuilder.EnCamino();
+        var rutas = new RutaEntregaRepositoryFake();
+        await rutas.AddAsync(ruta);
+        var evidencias = new EvidenciaStorageFake();
+        var unitOfWork = new UnitOfWorkFake();
+        var handler = new ReportarIncidenciaCommandHandler(rutas, evidencias, unitOfWork, Reloj);
+
+        var parada = ruta.Paradas.Single();
+        var otroRepartidor = new Guid("33333333-3333-3333-3333-333333333333");
+        var command = new ReportarIncidenciaCommand(
+            ruta.RutaId.Value, parada.ParadaId.Value, MotivoIncidencia.PACIENTE_AUSENTE, "No abrio la puerta",
+            null, null, new AccesoARuta(SoloPropias: true, RepartidorIdSolicitante: otroRepartidor));
+
+        // Act
+        await Assert.ThrowsAsync<AccesoDenegadoException>(() =>
+            handler.Handle(command, CancellationToken.None)); // S4 (repartidor) -> 403
+
+        // Assert
+        Assert.False(evidencias.Llamado); // sin efectos (UT-06)
+        Assert.False(unitOfWork.Committed);
+        Assert.Equal(EstadoEntrega.EN_CAMINO, parada.Estado);
     }
 
     [Fact]

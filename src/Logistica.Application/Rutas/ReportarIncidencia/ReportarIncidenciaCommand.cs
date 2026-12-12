@@ -1,5 +1,6 @@
 ﻿using Logistica.Domain.Shared;
 using MediatR;
+using Logistica.Application.Abstractions;
 
 namespace Logistica.Application.Rutas.ReportarIncidencia;
 
@@ -10,4 +11,5 @@ internal sealed record ReportarIncidenciaCommand(
     MotivoIncidencia Motivo,
     string Descripcion,
     Stream? Archivo,
-    string? NombreArchivo) : IRequest;
+    string? NombreArchivo,
+    AccesoARuta? Acceso = null) : IRequest;

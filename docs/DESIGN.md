@@ -704,7 +704,7 @@ Prefijo `I`. Los códigos no se reutilizan ni se renumeran.
 | **I6** | Una ruta solo se completa cuando **todas** sus paradas están en estado terminal. | `RutaEntrega.Completar()` — **Domain** | RN-16 | `I6_PARADAS_PENDIENTES` | `Conflict` → 409 |
 | **I7** | Si alguna parada terminó `NO_ENTREGADO`, la ruta se completa como `CON_INCIDENCIAS`; si todas terminaron `ENTREGADO`, como `COMPLETADA`. | `RutaEntrega.Completar()` — **Domain** | RN-16 | — (no lanza: **determina** el estado final) | — |
 | **I8** | El orden de las paradas es único y consecutivo desde 1 dentro de la ruta. | `RutaEntrega.Optimizar()` — **Domain**, con **guard explícito** al final del cálculo. `ParadaEntrega.AsignarOrden` rechaza además cualquier orden `< 1` | RN-13, RN-15 | `I8_ORDEN_PARADAS_INVALIDO` | `Validation` → 400 |
-| **I9** | Un paquete solo puede estar asignado a una ruta. Al cancelar la ruta, sus paquetes no resueltos vuelven a `POR_ASIGNAR`. | Unicidad: `CrearRutaCommandHandler` contra el pool `POR_ASIGNAR` — **Application**. Reposición: `ReponerPaquetesAlCancelarRutaPolicy` — **Application** | RN-17 | `I9_PAQUETE_YA_ASIGNADO` | `Conflict` → 409 |
+| **I9** | Un paquete solo puede estar asignado a una ruta. Al cancelar la ruta, sus paquetes no resueltos vuelven a `POR_ASIGNAR`. | Unicidad: `CrearRutaCommandHandler` contra el pool `POR_ASIGNAR` — **Application**; frente a concurrencia, `PaqueteRecibidoStore.MarcarAsignadosAsync` vuelve a exigir `POR_ASIGNAR` y `paquetes_recibidos` lleva `xmin` como token — **Infrastructure**. Reposición: `ReponerPaquetesAlCancelarRutaPolicy` — **Application** | RN-17 | `I9_PAQUETE_YA_ASIGNADO` | `Conflict` → 409 |
 | **I10** | Todos los paquetes de una ruta corresponden a la misma fecha de entrega, y esa fecha es la de la ruta. | `CrearRutaCommandHandler` — **Application** | RN-10 | `I10_PAQUETES_FECHA_DISTINTA` | `Validation` → 400 |
 | **I11** | Un repartidor tiene como máximo **una ruta activa** (`PENDIENTE` o `EN_CAMINO`). | `CrearRutaCommandHandler` vía `IRepartidorRepository.TieneRutaActivaAsync` — **Application**, reforzado por `Repartidor.AsignarRuta()` — **Domain**, respaldado por índice único filtrado — **Infrastructure**. Liberación por políticas al completar o cancelar | **RN-27** | `I11_REPARTIDOR_CON_RUTA_ACTIVA` | `Conflict` → 409 |
 | **I12** | El manejador de `paquetes.listos` es idempotente: recibir el mismo `PaquetesListosParaEntrega` no duplica paquetes ni pisa su estado de asignación. Upsert por `paqueteId`. | `IPaqueteRecibidoStore.UpsertAsync` — **Infrastructure** | M6, RN-17 | — (no lanza: el duplicado se **ignora**) | — |
@@ -733,6 +733,8 @@ La consecuencia es la que hay que tener presente en la defensa: **el agregado po
 **I2 usa un mismo código para dos causas distintas.** `I2_REPARTIDOR_NO_DISPONIBLE` lo lanza tanto `Repartidor.AsignarRuta()` —el repartidor ya está tomado— como `CrearRutaCommandHandler` —el vehículo no da abasto—, ambos con `ErrorType.Conflict` → 409. Son **dos caminos de la misma invariante operativa**: «este repartidor no puede tomar esta ruta». El mensaje del `Error` los distingue para quien lea la respuesta. Separar el código obligaría a numerar dos invariantes para una sola regla de negocio.
 
 **I9 e I10 se distinguen con una única consulta.** `ObtenerPorAsignarAsync` devuelve **todos** los paquetes `POR_ASIGNAR` sin filtrar por fecha, deliberadamente. Con ese diccionario, un `paqueteId` **ausente** significa que ya está asignado o que no existe → I9; un `paqueteId` **presente pero con otra fecha** → I10. Filtrar por fecha en la consulta convertiría el segundo caso en el primero y devolvería el error equivocado, que es exactamente el tipo de detalle que hace inútil un mensaje de error.
+
+**Esa lectura no basta frente a concurrencia (R-17).** El pool se lee sin tracking, así que dos rutas creadas a la vez pueden ver el mismo paquete libre. `MarcarAsignadosAsync` relee las filas trackeadas filtrando `POR_ASIGNAR`: si falta alguna, lanza `I9_PAQUETE_YA_ASIGNADO`. Entre esa relectura y el commit, el `xmin` de `paquetes_recibidos` hace fallar el segundo commit con 409 `CONFLICTO_DE_CONCURRENCIA` (F13). I11 no lo necesita: lo cubre el índice único filtrado `UX_rutas_repartidor_activa`.
 
 ---
 
@@ -1183,7 +1185,13 @@ Convenciones comunes (A5, D2.1): controllers **finos** —arman el command o la 
 | `EvidenciasController` | `admin`, `repartidor`, `paciente` (solo las evidencias de sus propias paradas, S4) |
 | `GET /health` | anónimo |
 
-**Pertenencia (S4).** La única comprobación de pertenencia es la del rol `paciente` en `GET /evidencias/{evidenciaId}`, con el claim `paciente_id` que emite el gateway (§11.7). El código no comprueba que la ruta o la parada pertenezcan al repartidor que llama.
+**Pertenencia (S4).** Dos comprobaciones:
+
+- **Paciente:** en `GET /evidencias/{evidenciaId}`, con el claim `paciente_id` que emite el gateway (§11.7).
+- **Repartidor (R-9):** iniciar una ruta, confirmar o reportar una parada, y leer la ruta (`GET /api/rutas/{id}`), la del día (`GET /api/rutas?repartidorId=…`) o su mapa exigen que la ruta sea del repartidor del claim `repartidor_id`. El gateway emite ese claim después de que el admin vincula el usuario (`PUT /auth/usuarios/{usuario}/repartidor`).
+  - El controller arma un `AccesoARuta` desde los claims (`AccesoARutaClaims`) y el handler lo verifica con `RepartidorId` de la ruta.
+  - Sin claim o con una ruta ajena responde 403 `ACCESO_DENEGADO` (`AccesoDenegadoException`). La pertenencia se comprueba antes que la existencia: un id inexistente también da 403, así no se puede sondear qué rutas existen.
+  - El admin no se filtra.
 
 Siete controllers, todos en `Logistica.WebApi/Controllers/`.
 
@@ -2145,6 +2153,8 @@ Proyecto `tests/Logistica.IntegrationTests`, con `WebApplicationFactory<Program>
 | **F10-OutboxAtomico** | §9, §21.2, M4 | Publicador real `OutboxIntegrationEventPublisher` (sin capturador): confirmar una entrega → 200, la parada queda `ENTREGADO` y PostgreSQL guarda una sola fila en `outbox_messages` con `routing_key` `entrega.confirmada`, el payload con `rutaId`, `paradaId`, `paqueteId` y la constancia, y `procesado_en` nulo (pendiente del relay) | Confirmar otra vez la misma parada → 409 `I4_TRANSICION_INVALIDA` y el total de filas de `outbox_messages` no cambia |
 | **F11-UnaTransaccionPorOperacion** | §8.2, §14.4 | Crear una ruta y cancelarla → 200, cada operación hace **un solo** `SaveChanges` (interceptor de prueba `RegistroDeGuardados`); tras cancelar, la ruta queda `CANCELADA`, el paquete `POR_ASIGNAR` y el repartidor disponible | Cancelar una ruta ya cancelada → 409 `I13_RUTA_NO_CANCELABLE`, ningún `SaveChanges`, y la ruta sigue `CANCELADA` con el paquete `POR_ASIGNAR` |
 | **F12-RelayOutbox** | §21.2, M4 | `ProcesadorOutbox` contra PostgreSQL con un publicador falso: una fila que falla siempre se marca `fallido_en` al décimo intento y la siguiente se publica; un fallo suma un intento, guarda `ultimo_error` y no publica las siguientes; dos ciclos concurrentes publican cada fila una sola vez (`FOR UPDATE SKIP LOCKED`) | Con el broker caído (`AsegurarConexion` falla) no se suma ningún intento ni se publica nada |
+| **F13-ConcurrenciaI9** | §6.3, I9 | — | Dos operaciones que leyeron el mismo paquete `POR_ASIGNAR` lo marcan; la primera confirma y la segunda falla con `DbUpdateConcurrencyException` (409 `CONFLICTO_DE_CONCURRENCIA`) por el `xmin`; un paquete que otra ruta asignó después de leer el pool → `I9_PAQUETE_YA_ASIGNADO` y el paquete sigue `ASIGNADO`. El entrelazado se reproduce paso a paso con dos scopes, sin hilos |
+| **F14-PertenenciaRepartidor** | §11.3, §11.4, S4 | El repartidor dueño inicia y lee su ruta y la del día → 200; el admin lee cualquier ruta sin claim | Repartidor con el claim de otro: iniciar, confirmar, incidencia, leer la ruta, la del día o el mapa → 403 `ACCESO_DENEGADO`, y la ruta y la parada no cambian; sin claim → 403; ruta inexistente → 403 (no se sondea) |
 
 Fuera de los flujos, `EntornoSmokeTests` (solo `[Trait("Capa", "Integracion")]`) comprueba que el entorno arranca: `GET /api/entregas` de un día sin rutas responde 200 con lista vacía.
 
@@ -2168,7 +2178,7 @@ Regla común (K4): un test por invariante, un test de contrato por evento public
 
 | Qué no se prueba | Riesgo que se acepta |
 |---|---|
-| **Concurrencia real sobre I11** | Dos peticiones simultáneas que creen ruta para el mismo repartidor. El índice único filtrado `UX_rutas_repartidor_activa` lo cubre físicamente, pero ningún test lanza dos transacciones a la vez |
+| **Concurrencia real sobre I11 e I9** | Dos peticiones simultáneas que creen ruta para el mismo repartidor o con el mismo paquete. I11 lo cubre físicamente el índice único filtrado `UX_rutas_repartidor_activa` e I9 el `xmin` de `paquetes_recibidos` (F13 reproduce el entrelazado de forma determinista), pero ningún test lanza dos transacciones a la vez |
 | **Broker y Consul reales** | Los flujos de integración no levantan RabbitMQ ni Consul; los cubre la prueba de punta a punta `ms-api-gateway/pruebas/flujo-e2e.ps1` |
 | **El relay del outbox contra un RabbitMQ real** | Se prueban la escritura del outbox, el ciclo del relay con un publicador falso (F12) y el inbox, no la publicación con *publisher confirms* |
 
@@ -2198,6 +2208,7 @@ La cadena completa, en el sentido en que hay que defenderla: del enunciado del c
 | RN-17 | **I15** | `RutaEntrega.RetirarParadas` + `RetirarEntregasCanceladasCommandHandler` | `src/Logistica.Domain/Rutas/RutaEntrega.cs`, `src/Logistica.Application/Rutas/RetirarEntregasCanceladas/` | `RutaEntregaRetiroParadasTests.RetirarParadas_en_ruta_en_camino_lanza_I15_RUTA_NO_PENDIENTE_PARA_RETIRO`; `RetirarEntregasCanceladasCommandHandlerTests.Handle_retira_la_parada_de_una_ruta_pendiente_y_descarta_su_paquete_I15` |
 | — | M4, M5 (Outbox, Inbox) | `OutboxIntegrationEventPublisher`, `ProcesadorMensajeIntegracion` | `src/Logistica.Infrastructure/Messaging/` | F4-InboxAtomico (`InboxAtomicoTests`), F10-OutboxAtomico (`OutboxAtomicoTests`), F12-RelayOutbox (`OutboxRelayTests`) |
 | — | S4, S5 (evidencias) | `EvidenciasController`, `PostgresEvidenciaStorage` | `src/Logistica.WebApi/Controllers/EvidenciasController.cs`, `src/Logistica.Infrastructure/Storage/` | F6-Evidencias (`EvidenciasTests`) |
+| — | S4 (repartidor) | `AccesoARuta`, `AccesoARutaClaims` | `src/Logistica.Application/Abstractions/AccesoARuta.cs`, `src/Logistica.WebApi/Controllers/` | F14-PertenenciaRepartidor (`PertenenciaRepartidorTests`), `AccesoARutaTests` |
 | — | D7, D8 (reloj y auditoría) | `Auditoria`, `HoraBolivia` | `src/Logistica.Infrastructure/Persistence/Auditoria.cs`, `src/Logistica.Infrastructure/Queries/HoraBolivia.cs` | F8-Auditoria (`AuditoriaTests`) |
 | **RN-15** | (no numerada: es una precondición del VO) | `DireccionGeo` (ctor) y `DireccionGeo.DistanciaHasta` | `src/Logistica.Domain/Shared/DireccionGeo.cs`, `src/Logistica.Domain/Shared/Coordenadas.cs` | `DireccionGeoTests.Crear_con_coordenadas_nulas_lanza_DIRECCION_COORDENADAS_REQUERIDAS`; `RutaEntregaOptimizacionTests.Optimizar_con_paradas_reales_de_Santa_Cruz_produce_el_orden_esperado` |
 | **RN-16** | (no numerada: es una precondición del handler) | `ConfirmarEntregaCommandHandler` + `ConstanciaEntrega` (ctor) | `src/Logistica.Application/Rutas/ConfirmarEntrega/ConfirmarEntregaCommandHandler.cs`, `src/Logistica.Domain/Shared/ConstanciaEntrega.cs` | `ConfirmarEntregaHandlerTests.Handle_sin_archivo_lanza_EVIDENCIA_ARCHIVO_REQUERIDO` |
@@ -2432,7 +2443,7 @@ Qué hace BC6 con cada evento consumido está en §9.2; la serialización (camel
 | JWT (S2, S6) | Validado de nuevo en el servicio con `Jwt:Secret`, `Jwt:Issuer` (`nurtricenter-gateway`) y `Jwt:Audience` (`nurtricenter-api`). El rol viaja en el claim `rol` (`RoleClaimType = "rol"`); un token con más de un `rol` no tiene ninguno (403) |
 | Autenticación por defecto (S8) | `FallbackPolicy` autenticada: solo `/health` es anónimo |
 | Roles (S3) | `RepartidoresController`, `PaquetesController`, `EntregasController`, `ConstanciasController`: `admin`. `RutasController`: `admin` y `repartidor` para leer; crear, optimizar, completar y cancelar solo `admin`. `ParadasController`: `admin` y `repartidor` (HU-40, HU-41). `EvidenciasController`: `admin`, `repartidor` y `paciente` (§11) |
-| Pertenencia (S4) | Solo aplica a las evidencias: con rol `paciente`, `EvidenciasController` lee el claim `paciente_id` y solo sirve la evidencia de una parada de ese paciente; sin claim o ajena ⇒ 403 `ACCESO_DENEGADO` (§11.7) |
+| Pertenencia (S4) | Con rol `paciente`, `EvidenciasController` lee el claim `paciente_id` y solo sirve la evidencia de una parada de ese paciente (§11.7). Con rol `repartidor`, las rutas y paradas se operan y se leen solo si son del repartidor del claim `repartidor_id` (`AccesoARuta`). En los dos casos, sin claim o con un recurso ajeno ⇒ 403 `ACCESO_DENEGADO` |
 | Evidencias (S5) | Viven en la tabla `evidencias` (`bytea`), se escriben en la misma transacción que la constancia o la incidencia y se sirven solo autenticadas por `GET /evidencias/{evidenciaId}`, con `ETag` (SHA-256 del contenido) y `Cache-Control: private` (§11.7, §14.2.6) |
 
 ### 21.5 Descubrimiento y salud (H1, H2)

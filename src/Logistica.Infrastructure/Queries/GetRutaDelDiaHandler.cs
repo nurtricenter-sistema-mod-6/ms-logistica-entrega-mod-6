@@ -17,6 +17,9 @@ internal sealed class GetRutaDelDiaHandler(LogisticaDbContext context) : IReques
         // tiempo de ejecucion contra PostgreSQL real.
         var repartidorId = RepartidorId.From(request.RepartidorId);
 
+        // S4 (repartidor): the requested repartidor is the owner; no need to read the route.
+        request.Acceso?.Verificar(request.RepartidorId);
+
         var ruta = await context.Rutas
             .Include("_paradas")
             .AsNoTracking()

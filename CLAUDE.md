@@ -186,7 +186,9 @@ Ninguna entrada realista del cliente produce un 500, y eso se prueba con tests.
   autenticación activada por defecto. S3: cada endpoint declara sus roles (`admin`, `repartidor`,
   `paciente`), alineados con la matriz de roles del gateway.
 - S4: con rol `paciente`, el servicio comprueba la pertenencia con el claim `paciente_id` (lo emite el
-  gateway; sin él, 403).
+  gateway; sin él, 403). Con rol `repartidor`, la ruta debe ser del repartidor del claim `repartidor_id`
+  (lo emite el gateway tras el vínculo del admin; sin él, 403) al iniciarla, confirmar o reportar una
+  parada y leer la ruta, la del día o su mapa. El admin no se filtra.
 - S5: las evidencias de entrega están siempre detrás de autenticación.
 - S6: secreto, issuer y audience salen de `JWT_SECRET`, `JWT_ISSUER`, `JWT_AUDIENCE`.
 - S8: `FallbackPolicy` autenticada; solo `/health` es anónimo. Un token con más de un `rol` no tiene ninguno.
@@ -220,7 +222,7 @@ Ninguna entrada realista del cliente produce un 500, y eso se prueba con tests.
 | Código | Vive en | Por qué |
 |---|---|---|
 | I2 (capacidad) | `CrearRutaCommandHandler` | Compara contra el vehículo de otro agregado |
-| I9 | `CrearRutaCommandHandler` + `ReponerPaquetesAlCancelarRutaPolicy` | Pregunta sobre el pool completo de paquetes |
+| I9 | `CrearRutaCommandHandler` + `ReponerPaquetesAlCancelarRutaPolicy` (+ `MarcarAsignadosAsync` y `xmin` frente a concurrencia) | Pregunta sobre el pool completo de paquetes |
 | I10 | `CrearRutaCommandHandler` | La fecha del lote vive en el read model |
 | I11 | `CrearRutaCommandHandler` + índice único filtrado | Consulta sobre la tabla `rutas` entera |
 | I12 | `PaqueteRecibidoStore.UpsertAsync` | Propiedad del adaptador de persistencia |

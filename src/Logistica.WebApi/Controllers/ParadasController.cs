@@ -13,7 +13,7 @@ namespace Logistica.WebApi.Controllers;
 // controller solo abre el stream y lo pasa con el nombre original, la obligatoriedad la valida
 // el handler de Application (EVIDENCIA_ARCHIVO_REQUERIDO), nunca aqui.
 [ApiController]
-// HU-40/HU-41: el repartidor registra la constancia o la incidencia.
+// HU-40/HU-41: el repartidor registra la constancia o la incidencia, solo en SUS rutas (S4, AccesoARuta).
 [Authorize(Roles = "admin,repartidor")]
 [Route("api/rutas/{rutaId}/paradas/{paradaId}")]
 public sealed class ParadasController(ISender sender) : ControllerBase
@@ -31,11 +31,12 @@ public sealed class ParadasController(ISender sender) : ControllerBase
                 request.Archivo?.FileName,
                 request.ReceptorNombre,
                 request.Latitud,
-                request.Longitud),
+                request.Longitud,
+                User.AccesoARuta()),
             ct);
 
         // A5: the write answers the route as GET /api/rutas/{id} returns it.
-        return Ok(await sender.Send(new GetRutaByIdQuery(rutaId), ct));
+        return Ok(await sender.Send(new GetRutaByIdQuery(rutaId, User.AccesoARuta()), ct));
     }
 
     [HttpPost("incidencia")]
@@ -49,11 +50,12 @@ public sealed class ParadasController(ISender sender) : ControllerBase
                 request.Motivo,
                 request.Descripcion,
                 request.Archivo?.OpenReadStream(),
-                request.Archivo?.FileName),
+                request.Archivo?.FileName,
+                User.AccesoARuta()),
             ct);
 
         // A5: the write answers the route as GET /api/rutas/{id} returns it.
-        return Ok(await sender.Send(new GetRutaByIdQuery(rutaId), ct));
+        return Ok(await sender.Send(new GetRutaByIdQuery(rutaId, User.AccesoARuta()), ct));
     }
 }
 

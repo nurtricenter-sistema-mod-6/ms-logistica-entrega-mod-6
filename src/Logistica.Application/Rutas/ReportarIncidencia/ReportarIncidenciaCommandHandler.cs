@@ -19,8 +19,10 @@ internal sealed class ReportarIncidenciaCommandHandler(
 {
     public async Task Handle(ReportarIncidenciaCommand request, CancellationToken cancellationToken)
     {
-        var ruta = await rutas.GetByIdAsync(request.RutaId)
-            ?? throw new DomainException(RutaErrors.RutaNoEncontrada());
+        var ruta = await rutas.GetByIdAsync(request.RutaId);
+        request.Acceso?.Verificar(ruta?.RepartidorId.Value); // S4 (repartidor), before existence
+        if (ruta is null)
+            throw new DomainException(RutaErrors.RutaNoEncontrada());
 
         string? urlFoto = null;
         if (request.Archivo is not null)

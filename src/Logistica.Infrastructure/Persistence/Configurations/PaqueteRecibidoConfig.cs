@@ -73,6 +73,11 @@ public sealed class PaqueteRecibidoConfig : IEntityTypeConfiguration<PaqueteReci
 
         // D-06 (§14.3, §19.2 DESIGN.md): ObtenerPorAsignarAsync se ejecuta en CADA creacion de
         // ruta y GetPaquetesRecibidosQuery filtra por ambas columnas.
+        // I9 (RN-17) under concurrency (R-17): two routes that read the same POR_ASIGNAR package
+        // before either commits both try to mark it; PostgreSQL's xmin makes the second commit
+        // fail with DbUpdateConcurrencyException (409 CONFLICTO_DE_CONCURRENCIA).
+        builder.Property<uint>("Version").IsRowVersion();
+
         builder.HasIndex(p => new { p.FechaEntrega, p.Estado })
             .HasDatabaseName("IX_paquetes_recibidos_fecha_entrega_estado");
     }

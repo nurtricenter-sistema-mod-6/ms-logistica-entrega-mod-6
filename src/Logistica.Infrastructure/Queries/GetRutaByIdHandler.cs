@@ -16,8 +16,11 @@ internal sealed class GetRutaByIdHandler(LogisticaDbContext context) : IRequestH
         var ruta = await context.Rutas
             .Include("_paradas")
             .AsNoTracking()
-            .FirstOrDefaultAsync(r => r.Id == request.RutaId, cancellationToken)
-            ?? throw new DomainException(RutaErrors.RutaNoEncontrada());
+            .FirstOrDefaultAsync(r => r.Id == request.RutaId, cancellationToken);
+
+        request.Acceso?.Verificar(ruta?.RepartidorId.Value); // S4 (repartidor), before existence
+        if (ruta is null)
+            throw new DomainException(RutaErrors.RutaNoEncontrada());
 
         return QueryDtoMapper.ToDetalleDto(ruta);
     }

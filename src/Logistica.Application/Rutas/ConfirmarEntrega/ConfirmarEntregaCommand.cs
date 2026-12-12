@@ -1,5 +1,6 @@
 ﻿using Logistica.Domain.Shared;
 using MediatR;
+using Logistica.Application.Abstractions;
 
 namespace Logistica.Application.Rutas.ConfirmarEntrega;
 
@@ -13,4 +14,5 @@ internal sealed record ConfirmarEntregaCommand(
     string? NombreArchivo,
     string ReceptorNombre,
     decimal? Latitud,
-    decimal? Longitud) : IRequest;
+    decimal? Longitud,
+    AccesoARuta? Acceso = null) : IRequest;
