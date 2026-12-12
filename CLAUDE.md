@@ -230,7 +230,7 @@ Ninguna entrada realista del cliente produce un 500, y eso se prueba con tests.
   `Incidencia = null`; `ReportarIncidencia` hace lo simétrico.
 - **I12 ignora el duplicado, no hace last-write-wins:** sobrescribir devolvería a `POR_ASIGNAR` un paquete
   ya asignado y violaría I9 en silencio (§9.3).
-- **I15:** las cancelaciones (`contrato.cancelado`, `calendario.cancelado`) solo retiran paradas de rutas
+- **I15:** las cancelaciones (`calendario.cancelado`; `contrato.cancelado` se confirma sin efecto, R-5) solo retiran paradas de rutas
   `PENDIENTE`; una ruta `EN_CAMINO` conserva la parada y el repartidor reporta la incidencia (§9.2.2).
 - **Eventos sin aplanar:** `entrega.confirmada` lleva la constancia **anidada**, con
   `coordenadasConfirmacion` presente aunque valga `null`; `incidencia_entrega.registrada` lleva `urlFoto`

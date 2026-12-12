@@ -6,13 +6,13 @@ using Logistica.Domain.Shared;
 
 namespace Logistica.Application.Tests.Rutas.RetirarEntregasCanceladas;
 
-// §9.2.2 DESIGN.md: a cancelled contract or delivery date discards
+// §9.2.2 DESIGN.md: a cancelled delivery date discards
 // unassigned packages and removes pending stops from PENDIENTE routes (I15). EN_CAMINO is untouched.
 [Trait("Capa", "Unit")]
 public class RetirarEntregasCanceladasCommandHandlerTests
 {
     private static readonly DateOnly Fecha = new(2026, 9, 27);
-    private const string Motivo = "Contrato de catering cancelado";
+    private const string Motivo = "Calendario de entrega cancelado";
 
     private readonly PaqueteRecibidoStoreFake _paquetes = new();
     private readonly RutaEntregaRepositoryFake _rutas = new();
@@ -20,24 +20,8 @@ public class RetirarEntregasCanceladasCommandHandlerTests
 
     private RetirarEntregasCanceladasCommandHandler Handler() => new(_paquetes, _rutas, _unitOfWork);
 
-    [Fact]
-    public async Task Handle_por_contrato_descarta_los_paquetes_por_asignar_de_ese_contrato()
-    {
-        // Arrange
-        var contratoId = Guid.NewGuid();
-        var delContrato = PaqueteRecibidoBuilder.PorAsignar() with { ContratoCateringId = contratoId };
-        var deOtro = PaqueteRecibidoBuilder.PorAsignar();
-        _paquetes.Agregar(delContrato);
-        _paquetes.Agregar(deOtro);
-
-        // Act
-        await Handler().Handle(RetirarEntregasCanceladasCommand.PorContrato(contratoId, Motivo), CancellationToken.None);
-
-        // Assert
-        Assert.Equal(EstadoAsignacion.DESCARTADO, _paquetes.Paquetes.Single(p => p.PaqueteId == delContrato.PaqueteId).Estado);
-        Assert.Equal(EstadoAsignacion.POR_ASIGNAR, _paquetes.Paquetes.Single(p => p.PaqueteId == deOtro.PaqueteId).Estado);
-        Assert.True(_unitOfWork.Committed);
-    }
+    private static RetirarEntregasCanceladasCommand PorFecha(Guid pacienteId) =>
+        RetirarEntregasCanceladasCommand.PorPacienteYFechas(pacienteId, new[] { PaqueteRecibidoBuilder.FechaPorDefecto }, Motivo);
 
     [Fact]
     public async Task Handle_por_paciente_y_fechas_descarta_solo_las_fechas_canceladas()
@@ -67,14 +51,14 @@ public class RetirarEntregasCanceladasCommandHandlerTests
         var parada = ruta.Paradas.First();
         var asignado = PaqueteRecibidoBuilder.PorAsignar(parada.PaqueteId.Value) with
         {
-            ContratoCateringId = parada.ContratoCateringId.Value,
+            PacienteId = parada.PacienteId.Value,
             Estado = EstadoAsignacion.ASIGNADO,
         };
         _paquetes.Agregar(asignado);
 
         // Act
         await Handler().Handle(
-            RetirarEntregasCanceladasCommand.PorContrato(parada.ContratoCateringId.Value, Motivo), CancellationToken.None);
+            PorFecha(parada.PacienteId.Value), CancellationToken.None);
 
         // Assert
         Assert.Single(ruta.Paradas);
@@ -92,13 +76,13 @@ public class RetirarEntregasCanceladasCommandHandlerTests
         var parada = ruta.Paradas.Single();
         _paquetes.Agregar(PaqueteRecibidoBuilder.PorAsignar(parada.PaqueteId.Value) with
         {
-            ContratoCateringId = parada.ContratoCateringId.Value,
+            PacienteId = parada.PacienteId.Value,
             Estado = EstadoAsignacion.ASIGNADO,
         });
 
         // Act
         await Handler().Handle(
-            RetirarEntregasCanceladasCommand.PorContrato(parada.ContratoCateringId.Value, Motivo), CancellationToken.None);
+            PorFecha(parada.PacienteId.Value), CancellationToken.None);
 
         // Assert
         Assert.Single(ruta.Paradas);
@@ -115,10 +99,10 @@ public class RetirarEntregasCanceladasCommandHandlerTests
         var parada = ruta.Paradas.First();
         _paquetes.Agregar(PaqueteRecibidoBuilder.PorAsignar(parada.PaqueteId.Value) with
         {
-            ContratoCateringId = parada.ContratoCateringId.Value,
+            PacienteId = parada.PacienteId.Value,
             Estado = EstadoAsignacion.ASIGNADO,
         });
-        var comando = RetirarEntregasCanceladasCommand.PorContrato(parada.ContratoCateringId.Value, Motivo);
+        var comando = PorFecha(parada.PacienteId.Value);
 
         // Act
         await Handler().Handle(comando, CancellationToken.None);
@@ -138,7 +122,7 @@ public class RetirarEntregasCanceladasCommandHandlerTests
         _paquetes.Agregar(paquete);
 
         // Act
-        await Handler().Handle(RetirarEntregasCanceladasCommand.PorContrato(Guid.NewGuid(), Motivo), CancellationToken.None);
+        await Handler().Handle(PorFecha(Guid.NewGuid()), CancellationToken.None);
 
         // Assert
         Assert.Equal(EstadoAsignacion.POR_ASIGNAR, Assert.Single(_paquetes.Paquetes).Estado);

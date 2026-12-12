@@ -7,8 +7,8 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Logistica.IntegrationTests.Flujos;
 
-// §9.2.2 DESIGN.md (I15): contrato.cancelado and calendario.cancelado
-// arrive through the broker processor and change routes and packages in the real database.
+// §9.2.2 DESIGN.md (I15): calendario.cancelado arrives through the broker processor and changes
+// routes and packages in the real database; contrato.cancelado is confirmed without effect (R-5).
 [Trait("Capa", "Integracion")]
 [Trait("Flujo", "F5-Cancelaciones")]
 public sealed class CancelacionesTests : IClassFixture<LogisticaWebApplicationFactory>
@@ -26,14 +26,14 @@ public sealed class CancelacionesTests : IClassFixture<LogisticaWebApplicationFa
     }
 
     [Fact]
-    public async Task ContratoCancelado_retira_su_parada_de_la_ruta_pendiente_y_descarta_el_paquete()
+    public async Task ContratoCancelado_se_confirma_sin_tocar_rutas_ni_paquetes()
     {
-        // Arrange
+        // Arrange: R-5, catering cancels from today + 2 days and announces the dates in
+        // calendario.cancelado; the stops already routed are still delivered
         var contratoCancelado = Guid.Parse("c0000000-0000-4000-8000-000000000001");
         var repartidorId = await PrecondicionHelper.CrearRepartidorAsync(_client);
         var delContrato = await PrecondicionHelper.CrearPaqueteAsync(_factory, FechaEntrega, contratoCateringId: contratoCancelado);
-        var deOtro = await PrecondicionHelper.CrearPaqueteAsync(_factory, FechaEntrega);
-        var rutaId = await CrearRutaAsync(repartidorId, delContrato, deOtro);
+        var rutaId = await CrearRutaAsync(repartidorId, delContrato);
         var json = $$"""{"contratoId":"{{contratoCancelado}}","pacienteId":"{{Guid.Empty}}","tipoServicio":"CATERING","fechaCancelacion":"2025-07-01","motivo":null}""";
 
         // Act
@@ -43,9 +43,8 @@ public sealed class CancelacionesTests : IClassFixture<LogisticaWebApplicationFa
         Assert.Equal(ResultadoProcesamiento.Confirmado, resultado);
         var ruta = await GetAsync<RutaResponse>($"/api/rutas/{rutaId}");
         Assert.Equal("PENDIENTE", ruta.Estado);
-        Assert.Equal(new[] { deOtro }, ruta.Paradas.Select(p => p.PaqueteId));
-        Assert.Equal("DESCARTADO", await EstadoPaqueteAsync(delContrato));
-        Assert.Equal("ASIGNADO", await EstadoPaqueteAsync(deOtro));
+        Assert.Equal(new[] { delContrato }, ruta.Paradas.Select(p => p.PaqueteId));
+        Assert.Equal("ASIGNADO", await EstadoPaqueteAsync(delContrato));
     }
 
     [Fact]
@@ -69,27 +68,6 @@ public sealed class CancelacionesTests : IClassFixture<LogisticaWebApplicationFa
         Assert.Equal("DESCARTADO", await EstadoPaqueteAsync(paquete));
         var otraRuta = await _client.PostAsJsonAsync("/api/rutas", new { Fecha = "2025-07-10", RepartidorId = repartidorId, PaqueteIds = new[] { await PrecondicionHelper.CrearPaqueteAsync(_factory, FechaEntrega) } });
         Assert.Equal(HttpStatusCode.OK, otraRuta.StatusCode); // I11: the repartidor was released
-    }
-
-    [Fact]
-    public async Task ContratoCancelado_con_ruta_en_camino_no_la_toca()
-    {
-        // Arrange
-        var contratoId = Guid.Parse("c0000000-0000-4000-8000-000000000003");
-        var repartidorId = await PrecondicionHelper.CrearRepartidorAsync(_client);
-        var paquete = await PrecondicionHelper.CrearPaqueteAsync(_factory, FechaEntrega, contratoCateringId: contratoId);
-        var (rutaId, _) = await PrecondicionHelper.CrearYIniciarRutaAsync(_client, repartidorId, paquete, FechaEntrega);
-        var json = $$"""{"contratoId":"{{contratoId}}","tipoServicio":"CATERING"}""";
-
-        // Act
-        var resultado = await ProcesarAsync("contrato.cancelado", "msg-contrato-3", json);
-
-        // Assert
-        Assert.Equal(ResultadoProcesamiento.Confirmado, resultado);
-        var ruta = await GetAsync<RutaResponse>($"/api/rutas/{rutaId}");
-        Assert.Equal("EN_CAMINO", ruta.Estado);
-        Assert.Single(ruta.Paradas);
-        Assert.Equal("ASIGNADO", await EstadoPaqueteAsync(paquete));
     }
 
     private async Task<ResultadoProcesamiento> ProcesarAsync(string routingKey, string messageId, string json)

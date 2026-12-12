@@ -150,7 +150,7 @@ Los contratos completos de cada evento (campos, tipos, estilo de nombres y consu
 | Evento (routing key) | Origen | Patrón DDD | Manejador | Qué produce en BC6 |
 |---|---|---|---|---|
 | `paquetes.listos` | BC5 — Producción de Alimentos | Customer/Supplier | `PaquetesListosManejador` | Un `PaqueteRecibido` por paquete, en estado `POR_ASIGNAR`, con paciente, dirección geocodificada, etiqueta estructurada, contrato de catering y la fecha del lote (§9.2.1) |
-| `contrato.cancelado` | BC3 — Contratos y Facturación | Event Notification | `ContratoCanceladoManejador` | Descarta los paquetes del contrato y retira sus paradas de las rutas `PENDIENTE` (§9.2.2) |
+| `contrato.cancelado` | BC3 — Contratos y Facturación | Event Notification | `ContratoCanceladoManejador` | Ninguno: se confirma sin efecto; las fechas llegan en `calendario.cancelado` (R-5, §9.2.2) |
 | `calendario.cancelado` | BC4 — Catering | Event Notification | `CalendarioCanceladoManejador` | Ídem, para el paciente y las fechas canceladas (§9.2.2) |
 
 Esa es la **lista completa de entradas** y todas llegan por RabbitMQ (cola `ms-logistica.eventos`, §21): BC6 no expone endpoints de integración ni hace ninguna llamada síncrona a otro microservicio (A4).
@@ -1000,11 +1000,11 @@ Los tres se publican por Outbox (M4): el traductor de §8.3 agrega la fila a `ou
 
 #### 9.2.2 `contrato.cancelado` y `calendario.cancelado`
 
-Son eventos publicados por BC3 y BC4 (el catálogo de eventos del sistema) que BC6 consume para no entregar lo cancelado. Cada productor mantiene su estilo de nombres y BC6 **acepta los dos** (M7): `PayloadIntegracion.Deserializar` (Application/Abstractions) pasa los nombres de snake_case a camelCase y lee sin distinguir mayúsculas, así que `contrato_id` y `contratoId`, o `paciente_id` y `pacienteId`, se leen igual.
+Son eventos publicados por BC3 y BC4 (el catálogo de eventos del sistema). Solo `calendario.cancelado` tiene efecto: trae las fechas exactas que no se entregan. Cada productor mantiene su estilo de nombres y BC6 **acepta los dos** (M7): `PayloadIntegracion.Deserializar` (Application/Abstractions) pasa los nombres de snake_case a camelCase y lee sin distinguir mayúsculas, así que `contrato_id` y `contratoId`, o `paciente_id` y `pacienteId`, se leen igual.
 
 | Routing key | Productor | Campos que lee BC6 | Qué retira |
 |---|---|---|---|
-| `contrato.cancelado` | ms-contratos (camelCase; también acepta snake_case) | `contratoId`, `tipoServicio` | Solo si `tipoServicio == "CATERING"`; con otro tipo, no hace nada. Retira todo lo del `contratoCateringId == contratoId` |
+| `contrato.cancelado` | ms-contratos | — | Nada: se confirma sin efecto (R-5). Catering cancela desde hoy + 2 días y publica esas fechas en `calendario.cancelado`; hoy y mañana se entregan igual. El manejador sigue registrado para que el binding de la cola durable no mande cada mensaje a la DLQ |
 | `calendario.cancelado` | ms-catering (snake_case; también acepta camelCase) | `paciente_id`, `fechas_canceladas[]` | Lo del `pacienteId` con fecha de entrega dentro de `fechas_canceladas` |
 
 `RetirarEntregasCanceladasCommandHandler` hace dos cosas:
@@ -1012,7 +1012,7 @@ Son eventos publicados por BC3 y BC4 (el catálogo de eventos del sistema) que B
 1. Los paquetes `POR_ASIGNAR` que coinciden pasan a `DESCARTADO`, y ninguna ruta los vuelve a tomar.
 2. Para cada ruta `PENDIENTE` con paradas no resueltas que coinciden, llama a `RutaEntrega.RetirarParadas(...)` (I15) y marca `DESCARTADO` esos paquetes. Si la ruta queda vacía, el agregado la cancela con motivo, y las políticas de §8.2 liberan al repartidor.
 
-**Una ruta `EN_CAMINO` no se toca**: el paquete ya salió, y el repartidor registra la incidencia `RECHAZADO_POR_PACIENTE` o `OTRO`. Los dos eventos pueden llegar para la misma cancelación (BC3 cancela el contrato y BC4 cancela el calendario), y la operación es idempotente, así que el segundo no hace nada. Un `contrato.cancelado` con otro `tipoServicio` se confirma sin efecto; un payload que no cumple el contrato (JSON inválido, sin `contratoId` o sin `paciente_id`) va directo a la DLQ.
+**Una ruta `EN_CAMINO` no se toca**: el paquete ya salió, y el repartidor registra la incidencia `RECHAZADO_POR_PACIENTE` o `OTRO`. La operación es idempotente: un `calendario.cancelado` repetido no hace nada. Un payload de `calendario.cancelado` que no cumple el contrato (JSON inválido o sin `paciente_id`) va directo a la DLQ. Como `fechas_canceladas` empieza en hoy + 2 días, en el flujo normal todavía no hay paquetes de esas fechas: el retiro cubre un corte publicado fuera de hora o un paquete creado a mano.
 
 ### 9.3 Correlación e idempotencia
 
@@ -1078,7 +1078,6 @@ El puerto expone nueve operaciones, cada una con una razón de existir:
 | `ObtenerPorIdsAsync(ids, ct)` | Lectura puntual por conjunto de identificadores |
 | `MarcarAsignadosAsync(ids, ct)` | I9: al crear la ruta |
 | `MarcarPorAsignarAsync(ids, ct)` | I9: al cancelarla, desde la política |
-| `ObtenerPorContratoAsync(contratoId, ct)` | `contrato.cancelado`: los paquetes del contrato, en cualquier estado |
 | `ObtenerPorPacienteYFechasAsync(pacienteId, fechas, ct)` | `calendario.cancelado`: los paquetes del paciente en las fechas canceladas |
 | `MarcarDescartadosAsync(ids, ct)` | El paquete deja de entregarse y ninguna ruta lo vuelve a tomar |
 | `ConsultarAsync(fecha, estado?, ct)` | Alimenta `GetPaquetesRecibidosQuery` |
@@ -1088,7 +1087,7 @@ El puerto expone nueve operaciones, cada una con una razón de existir:
 | Aspecto | Regla | Dónde |
 |---|---|---|
 | Estilo de nombres | Cada productor conserva su estilo y los consumidores toleran los dos (M7). BC6 (.NET) publica en **camelCase** con enums como **string en mayúsculas** | `JsonEventos.Opciones` (`JsonSerializerDefaults.Web` + `JsonStringEnumConverter`) |
-| Lectura | `paquetes.listos` y `contrato.cancelado` en camelCase, sin distinguir mayúsculas; `calendario.cancelado` en snake_case (`paciente_id`, `fechas_canceladas`) con `[JsonPropertyName]` | `PaquetesListosManejador`, `ContratoCanceladoManejador`, `CalendarioCanceladoManejador` |
+| Lectura | `paquetes.listos` en camelCase, sin distinguir mayúsculas (`contrato.cancelado` no se lee: se confirma sin efecto); `calendario.cancelado` en snake_case (`paciente_id`, `fechas_canceladas`) con `[JsonPropertyName]` | `PaquetesListosManejador`, `ContratoCanceladoManejador`, `CalendarioCanceladoManejador` |
 | Marcas temporales | En UTC. `DomainEvent.OccuredOn` de Joseco (una sola `r`) usa `DateTime.Now`, hora local, así que **ningún evento de integración lo usa**: `fechaHora` de la constancia y de la incidencia se fija con el instante UTC del `TimeProvider` inyectado (D7) y la fila del outbox lleva `ocurrido_en` en UTC | handlers de confirmar y reportar, `OutboxIntegrationEventPublisher` |
 | Convertidor de enums | `JsonStringEnumConverter` se registra en **dos lugares independientes**: `AddJsonOptions` de `Program.cs` (HTTP) y `JsonEventos` (mensajes). Sin el primero, un cuerpo `{"estado":"POR_ASIGNAR"}` se rechazaría con 400 antes de llegar al handler | `Program.cs`, `JsonEventos.cs` |
 | Campos opcionales | Presentes con valor `null` (`coordenadasConfirmacion`, `urlFoto`): ningún campo del catálogo se omite | traductores (§8.3), tests de §15.3 |
@@ -2109,7 +2108,7 @@ Se prueban **instanciándolas directamente** y llamando a `Handle(evento, ct)`, 
 
 | Caso | Clase de test | Qué afirma |
 |---|---|---|
-| Traducción del mensaje | `ManejadoresCancelacionTests` | `contrato.cancelado` de catering envía el comando por contrato, en camelCase y en snake_case; `calendario.cancelado` envía el comando por paciente y fechas, en snake_case y en camelCase (M7); otro tipo de servicio no envía nada; sin `contratoId`, sin `paciente_id` o con JSON inválido lanza (va a la DLQ) |
+| Traducción del mensaje | `ManejadoresCancelacionTests` | `contrato.cancelado` se confirma sin efecto (R-5); `calendario.cancelado` envía el comando por paciente y fechas, en snake_case y en camelCase (M7); sin `paciente_id` o con JSON inválido lanza (va a la DLQ) |
 | Efecto | `RetirarEntregasCanceladasCommandHandlerTests` | Descarta los paquetes por asignar del contrato o de las fechas canceladas; retira la parada de una ruta `PENDIENTE` (I15); no toca una ruta `EN_CAMINO`; aplicar dos veces la misma cancelación tiene efecto una sola vez |
 
 ### 15.3 Contratos de eventos
@@ -2124,7 +2123,7 @@ Un test liviano por evento publicado o consumido (K4), **incluidos los campos op
 | `incidencia_entrega.registrada` | Publicado | `PublicarIncidenciaEntregaRegistradaHandlerTests.Handle_publica_IncidenciaEntregaRegistradaIntegrationEvent_con_el_payload_de_SISTEMA_8_14` | Los diez campos, con `contratoCateringId` **idéntico** al de la parada |
 | `incidencia_entrega.registrada` | Publicado | `PublicarIncidenciaEntregaRegistradaHandlerTests.Handle_sin_foto_publica_UrlFoto_null` | `urlFoto` presente con valor `null` |
 | `paquetes.listos` | Consumido | `ProcesarPaquetesListosCommandHandlerTests.Handle_paquete_valido_upsertea_un_PaqueteRecibido_mapeado_correctamente` y el pact consumidor (§15.5) | Los siete campos del paquete y los seis de la etiqueta, con coordenadas anidadas |
-| `contrato.cancelado`, `calendario.cancelado` | Consumidos | `ManejadoresCancelacionTests` | camelCase y snake_case respectivamente (M7); JSON inválido o sin `contratoId` lanza |
+| `contrato.cancelado`, `calendario.cancelado` | Consumidos | `ManejadoresCancelacionTests` | `contrato.cancelado` sin efecto (R-5); `calendario.cancelado` en snake_case y camelCase (M7); JSON inválido o sin `paciente_id` lanza |
 
 El sufijo `…_SISTEMA_8_1x` de tres tests es solo parte de su nombre: el contrato que afirman es el del catálogo.
 
@@ -2138,7 +2137,7 @@ Proyecto `tests/Logistica.IntegrationTests`, con `WebApplicationFactory<Program>
 | **F2-ConfirmacionDeEntrega** | §12.2 | `POST …/confirmar` multipart con evidencia → 200, constancia guardada y `EntregaConfirmada` publicado | Confirmar otra vez la misma parada → 409 `I4_TRANSICION_INVALIDA`, la constancia original no se sobrescribe |
 | **F3-Incidencia** | §12.3 | `POST …/incidencia` con motivo `DIRECCION_NO_ENCONTRADA` → 200 e `IncidenciaEntregaRegistrada` publicado | Incidencia sobre una parada ya confirmada → 409 `I4_TRANSICION_INVALIDA` |
 | **F4-InboxAtomico** | §9.3, M5 | Mensaje válido procesado dos veces → efecto una vez y una fila de inbox | Manejador que escribe y falla → sin efecto ni marca (rollback); payload roto → DLQ sin marca; manejador que lanza `DomainException` → DLQ sin reintento |
-| **F5-Cancelaciones** | §9.2.2, I15 | `contrato.cancelado` retira la parada de la ruta `PENDIENTE` y descarta el paquete; `calendario.cancelado` que vacía la ruta la cancela y libera al repartidor | Ruta `EN_CAMINO`: no se toca y el paquete sigue `ASIGNADO` |
+| **F5-Cancelaciones** | §9.2.2, I15 | `contrato.cancelado` se confirma sin tocar rutas ni paquetes (R-5); `calendario.cancelado` que vacía la ruta la cancela y libera al repartidor | Ruta `EN_CAMINO`: no se toca y el paquete sigue `ASIGNADO` (unitario) |
 | **F6-Evidencias** | §11.7, §14.2.6 | Admin y repartidor leen la evidencia → 200 con los bytes; paciente dueño → 200; la fila guarda tamaño, tipo y SHA-256; `ETag` + `Cache-Control: private`, y 304 con `If-None-Match`; incidencia con foto → 200 | Reconfirmar → 409 `I4_TRANSICION_INVALIDA` y una sola fila en `evidencias`; modificar o borrar una evidencia → lanza y la fila queda intacta; sin token → 401 `NO_AUTENTICADO`; paciente ajeno, sin claim o sondeando un id → 403 `ACCESO_DENEGADO`; rol sin acceso → 403 `ACCESO_DENEGADO`; id que no es un `Guid` → 400 `ID_INVALIDO`; inexistente → 400 `EVIDENCIA_NO_ENCONTRADA` |
 | **F7-Errores** | §11.9, D2, D2.1 | — | Cuerpo inválido → 400 `SOLICITUD_INVALIDA`; id mal formado en la ruta → 400 `ID_INVALIDO`; ruta inexistente → 400 `RUTA_NO_ENCONTRADA`; path inexistente → 404 `RECURSO_NO_ENCONTRADO`; 415 `TIPO_DE_CONTENIDO_NO_SOPORTADO`; rol insuficiente o token con varios roles → 403 `ACCESO_DENEGADO`; los casos genéricos del middleware (413, 409 de concurrencia y de datos, 503, 500) con el código y el mensaje de D2.1 (`MiddlewareDeErroresTests`); ninguna entrada realista devuelve 500 |
 | **F8-Auditoria** | §14.2.5, D8 | Crear y modificar un repartidor registra ambas fechas en hora de Bolivia (`-04:00`); ruta, paradas y paquetes devuelven sus fechas de auditoría; la `fechaHora` de una constancia y de una incidencia sale del reloj inyectado y se devuelve en `-04:00` (D7, D8) | — |

@@ -36,10 +36,6 @@ public sealed class PaqueteRecibidoStoreFake : IPaqueteRecibidoStore
     public Task MarcarPorAsignarAsync(IReadOnlyCollection<Guid> paqueteIds, CancellationToken ct = default) =>
         CambiarEstado(paqueteIds, EstadoAsignacion.POR_ASIGNAR); // I9 (RN-17), reposicion al cancelar
 
-    public Task<IReadOnlyCollection<PaqueteRecibido>> ObtenerPorContratoAsync(Guid contratoCateringId, CancellationToken ct = default) =>
-        Task.FromResult<IReadOnlyCollection<PaqueteRecibido>>(
-            _paquetes.Values.Where(p => p.ContratoCateringId == contratoCateringId).ToList());
-
     public Task<IReadOnlyCollection<PaqueteRecibido>> ObtenerPorPacienteYFechasAsync(
         Guid pacienteId, IReadOnlyCollection<DateOnly> fechas, CancellationToken ct = default) =>
         Task.FromResult<IReadOnlyCollection<PaqueteRecibido>>(

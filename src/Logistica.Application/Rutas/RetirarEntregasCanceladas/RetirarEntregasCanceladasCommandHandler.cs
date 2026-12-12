@@ -7,7 +7,7 @@ using MediatR;
 
 namespace Logistica.Application.Rutas.RetirarEntregasCanceladas;
 
-// §9.2.2 DESIGN.md. Idempotent: a second cancellation finds the
+// §9.2.2 DESIGN.md. Idempotent: a repeated cancellation finds the
 // packages already DESCARTADO and the stops already gone, so it changes nothing.
 internal sealed class RetirarEntregasCanceladasCommandHandler(
     IPaqueteRecibidoStore paquetesRecibidos,
@@ -16,9 +16,7 @@ internal sealed class RetirarEntregasCanceladasCommandHandler(
 {
     public async Task Handle(RetirarEntregasCanceladasCommand request, CancellationToken cancellationToken)
     {
-        var afectados = request.ContratoCateringId is { } contratoId
-            ? await paquetesRecibidos.ObtenerPorContratoAsync(contratoId, cancellationToken)
-            : await paquetesRecibidos.ObtenerPorPacienteYFechasAsync(request.PacienteId!.Value, request.Fechas, cancellationToken);
+        var afectados = await paquetesRecibidos.ObtenerPorPacienteYFechasAsync(request.PacienteId, request.Fechas, cancellationToken);
 
         var descartar = afectados
             .Where(p => p.Estado == EstadoAsignacion.POR_ASIGNAR)

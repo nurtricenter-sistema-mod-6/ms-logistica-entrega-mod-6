@@ -386,7 +386,7 @@ El detalle está en `docs/DESIGN.md` §9 y §21.
 | Routing key | Origen | Efecto | Idempotencia |
 |---|---|---|---|
 | `paquetes.listos` | BC5 | Registra los paquetes por asignar (HU-37) | por `paqueteId` (I12) |
-| `contrato.cancelado` | BC3 | Retira de las rutas `PENDIENTE` y descarta los paquetes de un contrato de catering (I15) | solo retira lo pendiente |
+| `contrato.cancelado` | BC3 | Ninguno (R-5): las fechas canceladas llegan en `calendario.cancelado`; hoy y mañana se entregan igual | — |
 | `calendario.cancelado` | BC4 | Igual, para las fechas canceladas de un paciente (I15) | solo retira lo pendiente |
 
 Cada productor conserva su estilo de nombres y BC6 acepta camelCase y snake_case (M7). Un
