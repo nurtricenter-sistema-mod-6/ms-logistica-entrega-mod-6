@@ -57,8 +57,9 @@ public sealed class ServiceRegistration : IHostedService
             Check = new AgentServiceCheck
             {
                 HTTP = $"http://{healthCheckAddress}:{servicePort}/health",
-                Interval = TimeSpan.FromSeconds(10),
-                Timeout = TimeSpan.FromSeconds(5),
+                // R-12: con 5 s (y 3 s de espera) una caída sale del balanceo del gateway en <= 8 s.
+                Interval = TimeSpan.FromSeconds(5),
+                Timeout = TimeSpan.FromSeconds(3),
                 DeregisterCriticalServiceAfter = TimeSpan.FromMinutes(1),
                 Method = "GET",
             },
