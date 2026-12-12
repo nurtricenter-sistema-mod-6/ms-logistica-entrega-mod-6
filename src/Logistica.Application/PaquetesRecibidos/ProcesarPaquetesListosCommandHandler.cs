@@ -1,4 +1,5 @@
-﻿using Joseco.DDD.Core.Results;
+﻿using Joseco.DDD.Core.Abstractions;
+using Joseco.DDD.Core.Results;
 using Logistica.Application.Abstractions;
 using Logistica.Application.IntegrationEvents;
 using Logistica.Domain.Shared;
@@ -7,9 +8,10 @@ using MediatR;
 namespace Logistica.Application.PaquetesRecibidos;
 
 // §9.2 DESIGN.md: PaqueteRecibido no es un agregado, asi que este handler no toca ningun
-// repositorio de Domain ni hace commit por UnitOfWork; persiste directamente en el store del
-// read model. I12 (idempotencia) vive dentro de IPaqueteRecibidoStore.UpsertAsync, en Infrastructure.
-internal sealed class ProcesarPaquetesListosCommandHandler(IPaqueteRecibidoStore store)
+// repositorio de Domain: escribe en el store del read model y guarda con el CommitAsync del
+// UnitOfWork, que dentro del consumidor se une a la transaccion del inbox (M5). I12
+// (idempotencia) vive dentro de IPaqueteRecibidoStore.UpsertAsync, en Infrastructure.
+internal sealed class ProcesarPaquetesListosCommandHandler(IPaqueteRecibidoStore store, IUnitOfWork unitOfWork)
     : IRequestHandler<ProcesarPaquetesListosCommand>
 {
     public async Task Handle(ProcesarPaquetesListosCommand request, CancellationToken cancellationToken)
@@ -48,6 +50,8 @@ internal sealed class ProcesarPaquetesListosCommandHandler(IPaqueteRecibidoStore
 
             await store.UpsertAsync(paqueteRecibido, cancellationToken); // I12
         }
+
+        await unitOfWork.CommitAsync(cancellationToken);
     }
 
     // Las coordenadas y los campos obligatorios de la direccion se validan aqui, en el

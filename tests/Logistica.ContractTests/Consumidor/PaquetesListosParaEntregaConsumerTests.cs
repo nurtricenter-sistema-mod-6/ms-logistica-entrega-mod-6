@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Joseco.DDD.Core.Abstractions;
 using Logistica.Application.Abstractions;
 using Logistica.Application.IntegrationEvents;
 using Logistica.Application.PaquetesRecibidos;
@@ -87,6 +88,7 @@ public sealed class PaquetesListosParaEntregaConsumerTests
         var services = new ServiceCollection();
         services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(typeof(IIntegrationEventPublisher).Assembly));
         services.AddSingleton<IPaqueteRecibidoStore>(store);
+        services.AddSingleton<IUnitOfWork>(new FakeUnitOfWork());
         using var provider = services.BuildServiceProvider();
 
         var sender = provider.GetRequiredService<ISender>();

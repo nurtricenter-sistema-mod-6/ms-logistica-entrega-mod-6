@@ -5,7 +5,7 @@ using Logistica.Application.Tests.TestSupport;
 namespace Logistica.Application.Tests.PaquetesRecibidos;
 
 // §9.2/§9.4 DESIGN.md: unico handler de integracion entrante de BC6. No toca ningun repositorio
-// de Domain ni hace commit por UnitOfWork; persiste directamente en el store del read model. I12
+// de Domain: escribe en el store del read model y guarda con el CommitAsync del UnitOfWork. I12
 // (idempotencia) vive dentro de IPaqueteRecibidoStore.UpsertAsync — aqui se ejercita a traves del
 // fake, que reproduce la semantica real (§9.3 DESIGN.md: ignora el duplicado, no sobrescribe).
 [Trait("Capa", "Unit")]
@@ -16,7 +16,8 @@ public class ProcesarPaquetesListosCommandHandlerTests
     {
         // Arrange
         var store = new PaqueteRecibidoStoreFake();
-        var handler = new ProcesarPaquetesListosCommandHandler(store);
+        var unitOfWork = new UnitOfWorkFake();
+        var handler = new ProcesarPaquetesListosCommandHandler(store, unitOfWork);
         var dto = PaqueteListoDtoBuilder.Valido();
         var contrato = PaqueteListoDtoBuilder.Lote(dto);
         var command = new ProcesarPaquetesListosCommand(contrato);
@@ -32,6 +33,7 @@ public class ProcesarPaquetesListosCommandHandlerTests
         Assert.Equal(dto.ContratoCateringId, recibido.ContratoCateringId);
         Assert.Equal(contrato.Fecha, recibido.FechaEntrega); // I10: fecha de la raiz del contrato, no del paquete
         Assert.Equal(EstadoAsignacion.POR_ASIGNAR, recibido.Estado);
+        Assert.True(unitOfWork.Committed); // §14.4: lo guarda el UnitOfWork, no el store
 
         Assert.Equal(dto.DireccionEntrega.Calle, recibido.DireccionEntrega.Calle);
         Assert.Equal(dto.DireccionEntrega.Zona, recibido.DireccionEntrega.Zona);
@@ -57,7 +59,8 @@ public class ProcesarPaquetesListosCommandHandlerTests
         // devolverlo a POR_ASIGNAR, porque eso permitiria asignarlo dos veces (§9.3 DESIGN.md).
         var paqueteYaAsignado = PaqueteRecibidoBuilder.PorAsignar(paqueteId) with { Estado = EstadoAsignacion.ASIGNADO };
         store.Agregar(paqueteYaAsignado);
-        var handler = new ProcesarPaquetesListosCommandHandler(store);
+        var unitOfWork = new UnitOfWorkFake();
+        var handler = new ProcesarPaquetesListosCommandHandler(store, unitOfWork);
         var dto = PaqueteListoDtoBuilder.Valido(paqueteId: paqueteId); // mismo paqueteId, reenviado por BC5
         var contrato = PaqueteListoDtoBuilder.Lote(dto);
         var command = new ProcesarPaquetesListosCommand(contrato);
@@ -75,7 +78,8 @@ public class ProcesarPaquetesListosCommandHandlerTests
     {
         // Arrange
         var store = new PaqueteRecibidoStoreFake();
-        var handler = new ProcesarPaquetesListosCommandHandler(store);
+        var unitOfWork = new UnitOfWorkFake();
+        var handler = new ProcesarPaquetesListosCommandHandler(store, unitOfWork);
         var valido = PaqueteListoDtoBuilder.Valido();
         var invalido = PaqueteListoDtoBuilder.Valido(pacienteId: Guid.Empty);
         var contrato = PaqueteListoDtoBuilder.Lote(valido, invalido); // el invalido va segundo
@@ -88,8 +92,9 @@ public class ProcesarPaquetesListosCommandHandlerTests
         // Assert
         Assert.Equal("PAQUETE_LISTO_PACIENTE_ID_REQUERIDO", excepcion.Error.Code);
         Assert.Equal(ErrorType.Validation, excepcion.Error.Type);
-        // El lote se aborta en el paquete invalido (no hay try/catch en el foreach): lo procesado
-        // antes de llegar a el ya quedo persistido, y el invalido nunca se upsertea (UT-06).
+        // El lote se aborta en el paquete invalido antes del commit: no se guarda nada, tampoco
+        // lo procesado antes de llegar a el, y el invalido nunca se upsertea (UT-06).
+        Assert.False(unitOfWork.Committed);
         var recibido = Assert.Single(store.Paquetes);
         Assert.Equal(valido.PaqueteId, recibido.PaqueteId);
     }
@@ -99,7 +104,8 @@ public class ProcesarPaquetesListosCommandHandlerTests
     {
         // Arrange
         var store = new PaqueteRecibidoStoreFake();
-        var handler = new ProcesarPaquetesListosCommandHandler(store);
+        var unitOfWork = new UnitOfWorkFake();
+        var handler = new ProcesarPaquetesListosCommandHandler(store, unitOfWork);
         var valido = PaqueteListoDtoBuilder.Valido();
         var invalido = PaqueteListoDtoBuilder.Valido(contratoCateringId: Guid.Empty);
         var contrato = PaqueteListoDtoBuilder.Lote(valido, invalido); // el invalido va segundo
@@ -112,8 +118,9 @@ public class ProcesarPaquetesListosCommandHandlerTests
         // Assert
         Assert.Equal("PAQUETE_LISTO_CONTRATO_CATERING_REQUERIDO", excepcion.Error.Code);
         Assert.Equal(ErrorType.Validation, excepcion.Error.Type);
-        // Mismo criterio que el caso de PacienteId: el lote se aborta en el paquete invalido,
-        // sin deshacer lo que ya se proceso antes (UT-06).
+        // Mismo criterio que el caso de PacienteId: el lote se aborta en el paquete invalido
+        // antes del commit, asi que no se guarda nada (UT-06).
+        Assert.False(unitOfWork.Committed);
         var recibido = Assert.Single(store.Paquetes);
         Assert.Equal(valido.PaqueteId, recibido.PaqueteId);
     }
@@ -123,7 +130,8 @@ public class ProcesarPaquetesListosCommandHandlerTests
     {
         // Arrange
         var store = new PaqueteRecibidoStoreFake();
-        var handler = new ProcesarPaquetesListosCommandHandler(store);
+        var unitOfWork = new UnitOfWorkFake();
+        var handler = new ProcesarPaquetesListosCommandHandler(store, unitOfWork);
         var paquete1 = PaqueteListoDtoBuilder.Valido();
         var paquete2 = PaqueteListoDtoBuilder.Valido();
         var paquete3 = PaqueteListoDtoBuilder.Valido();

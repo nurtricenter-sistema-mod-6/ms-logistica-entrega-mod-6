@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Joseco.DDD.Core.Results;
 using Logistica.Application.Abstractions;
 using Logistica.Infrastructure.Messaging;
@@ -77,6 +78,29 @@ public sealed class InboxAtomicoTests : IClassFixture<LogisticaWebApplicationFac
     }
 
     [Fact]
+    public async Task Procesar_un_evento_que_repite_el_paqueteId_guarda_un_solo_paquete_I12()
+    {
+        // Arrange — nothing is saved until the UnitOfWork commits, so I12 must also see the
+        // package the same event already added
+        var paqueteId = Guid.Parse("8b0f1d36-0c55-4a3e-9d0b-1f1a7f6b2a05");
+        var evento = JsonNode.Parse(PrecondicionHelper.PaquetesListosJson(
+            paqueteId, Guid.Parse("5a7c9f00-0000-4000-8000-000000000009"),
+            Guid.Parse("5a7c9f00-0000-4000-8000-000000000010"), FechaEntrega))!;
+        var paquetes = evento["paquetes"]!.AsArray();
+        paquetes.Add(paquetes[0]!.DeepClone());
+        var procesador = _factory.Services.GetRequiredService<ProcesadorMensajeIntegracion>();
+
+        // Act
+        var resultado = await procesador.ProcesarAsync("paquetes.listos", "msg-repetido-1", evento.ToJsonString(), redelivered: false, CancellationToken.None);
+
+        // Assert
+        Assert.Equal(ResultadoProcesamiento.Confirmado, resultado);
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<LogisticaDbContext>();
+        Assert.Equal(1, await db.PaquetesRecibidos.CountAsync(p => p.PaqueteId == paqueteId)); // I12
+    }
+
+    [Fact]
     public async Task Procesar_payload_que_no_cumple_el_contrato_va_a_la_DLQ_sin_marca_de_inbox()
     {
         // Arrange
@@ -108,7 +132,7 @@ public sealed class InboxAtomicoTests : IClassFixture<LogisticaWebApplicationFac
         Assert.False(await db.EventosProcesados.AnyAsync(e => e.MessageId == "msg-regla-1"));
     }
 
-    // Applies the real paquetes.listos effect (which saves on its own) and then fails, like a
+    // Applies the real paquetes.listos effect (saved by its UnitOfWork) and then fails, like a
     // handler whose second step hits a transient error.
     private sealed class ManejadorQueEscribeYFalla(IServiceProvider services) : IManejadorEventoIntegracion
     {

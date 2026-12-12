@@ -4,22 +4,23 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Logistica.Infrastructure.Persistence;
 
-// §14.4 DESIGN.md: excepcion consciente al patron de UnitOfWork. PaqueteRecibido no es un
-// agregado, asi que este store no participa del UnitOfWork y persiste sus propios cambios de
-// inmediato con su propio SaveChangesAsync.
+// §14.4 DESIGN.md: PaqueteRecibido no es un agregado, pero sus cambios se guardan con los del
+// agregado: este store solo agrega o modifica filas trackeadas y nunca llama a SaveChangesAsync.
+// Los guarda el CommitAsync del UnitOfWork del handler, en una sola transaccion.
 public sealed class PaqueteRecibidoStore(LogisticaDbContext context) : IPaqueteRecibidoStore
 {
     public async Task UpsertAsync(PaqueteRecibido paquete, CancellationToken ct = default)
     {
         // I12: si el paqueteId ya existe, NO HACE NADA — ni inserta ni actualiza. Sobrescribir
         // devolveria a POR_ASIGNAR un paquete ya dentro de una ruta y permitiria asignarlo dos
-        // veces, violando I9 en silencio (§9.3 DESIGN.md).
-        var existe = await context.PaquetesRecibidos.AnyAsync(p => p.PaqueteId == paquete.PaqueteId, ct);
+        // veces, violando I9 en silencio (§9.3 DESIGN.md). Se mira tambien lo agregado y aun no
+        // guardado: un mismo evento puede repetir el paqueteId.
+        var existe = context.PaquetesRecibidos.Local.Any(p => p.PaqueteId == paquete.PaqueteId)
+            || await context.PaquetesRecibidos.AnyAsync(p => p.PaqueteId == paquete.PaqueteId, ct);
         if (existe)
             return;
 
         await context.PaquetesRecibidos.AddAsync(paquete, ct);
-        await context.SaveChangesAsync(ct);
     }
 
     public async Task<IReadOnlyCollection<PaqueteRecibido>> ObtenerPorAsignarAsync(CancellationToken ct = default) =>
@@ -75,7 +76,5 @@ public sealed class PaqueteRecibidoStore(LogisticaDbContext context) : IPaqueteR
 
         foreach (var fila in filas)
             context.Entry(fila).CurrentValues.SetValues(new { Estado = estado });
-
-        await context.SaveChangesAsync(ct);
     }
 }

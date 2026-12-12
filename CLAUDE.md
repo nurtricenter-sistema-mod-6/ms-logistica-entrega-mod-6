@@ -210,6 +210,9 @@ Ninguna entrada realista del cliente produce un 500, y eso se prueba con tests.
   mueven. Los códigos no se inventan ni se renumeran: RN-xx y HU-xx del caso (§4), I1–I15 de §6.
 - **Dos agregados, y solo dos:** `RutaEntrega` (con `ParadaEntrega` como entidad hija) y `Repartidor`.
   `PaqueteRecibido` es un read model: no hereda de `Entity` ni se accede por `IRepository<T>` (§9.4).
+- **Una operación, un `SaveChanges`.** `PaqueteRecibidoStore` solo agrega o modifica filas trackeadas y nunca
+  llama a `SaveChangesAsync`: los cambios los guarda el `CommitAsync` del handler (§14.4). Un handler que use
+  el store y no haga commit no persiste nada.
 - **Cinco invariantes viven fuera del agregado** (§6.2), y sus `Error` igual se declaran en Domain:
 
 | Código | Vive en | Por qué |

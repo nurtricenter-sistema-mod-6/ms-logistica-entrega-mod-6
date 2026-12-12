@@ -859,7 +859,7 @@ Las dos políticas de liberación lanzan `REPARTIDOR_NO_ENCONTRADO` si el repart
 
 **Orden de `CommitAsync` (§14.4).** Las tres políticas se ejecutan **antes** de `SaveChangesAsync`. Las dos de liberación mutan una entidad `Repartidor` que el mismo `DbContext` ya está trackeando, de modo que su cambio entra en el mismo `SaveChanges` y la transacción es atómica: no existe un instante en el que la ruta esté completada y el repartidor siga ocupado.
 
-`ReponerPaquetesAlCancelarRutaPolicy` escribe sobre `PaqueteRecibidoStore`, que **no es un agregado** y llama a su propio `SaveChangesAsync` (§14.4). Como el store comparte el `DbContext` de la petición, ese guardado incluye también lo que el `UnitOfWork` tenía pendiente, y cuando el efecto corre dentro de un mensaje del consumidor, la transacción del inbox lo abarca (M5, §21.3). Además la operación es idempotente —marcar `POR_ASIGNAR` un paquete ya `POR_ASIGNAR` no hace daño—, así que un reproceso converge al estado correcto.
+`ReponerPaquetesAlCancelarRutaPolicy` escribe sobre `PaqueteRecibidoStore`, que **no es un agregado** pero tampoco guarda por su cuenta (§14.4): solo modifica filas trackeadas del mismo `DbContext`, así que la ruta cancelada, el repartidor liberado y los paquetes repuestos entran en el **único** `SaveChangesAsync` del `CommitAsync`, sin depender del orden en que MediatR ejecute las políticas. Cuando el efecto corre dentro de un mensaje del consumidor, la transacción del inbox lo abarca (M5, §21.3). Además la operación es idempotente —marcar `POR_ASIGNAR` un paquete ya `POR_ASIGNAR` no hace daño—, así que un reproceso converge al estado correcto.
 
 Ninguna política de BC6 necesita **leer** algo recién guardado, que es el caso que este orden de commit no soporta.
 
@@ -1978,7 +1978,7 @@ Sin `ValueGeneratedNever()`, EF Core puede tratar una parada nueva añadida a la
 
 Las políticas de liberación mutan un `Repartidor` que el mismo `DbContext` ya trackea, de modo que su cambio entra en el mismo `SaveChanges` (§8.2).
 
-**`PaqueteRecibidoStore` es la excepción consciente**: al no ser un agregado, no participa del `UnitOfWork` y persiste sus propios cambios de inmediato con su propio `SaveChangesAsync`. Está documentado en el propio código y sus consecuencias, en §8.2.
+**`PaqueteRecibidoStore` no guarda por su cuenta.** Aunque `PaqueteRecibido` no es un agregado, el store solo agrega o modifica filas trackeadas y nunca llama a `SaveChangesAsync`: los cambios los guarda el `CommitAsync` del handler que lo usa (`CrearRuta`, `CancelarRuta` vía §8.2, `RetirarEntregasCanceladas` y `ProcesarPaquetesListos`), de modo que **una operación es un solo `SaveChanges`** y una sola transacción. Como nada se guarda entre dos `UpsertAsync`, I12 revisa también `PaquetesRecibidos.Local` (un mismo evento puede repetir el `paqueteId`). Lo prueban F11-UnaTransaccionPorOperacion y F4-InboxAtomico.
 
 #### Repositorios
 
@@ -2144,6 +2144,7 @@ Proyecto `tests/Logistica.IntegrationTests`, con `WebApplicationFactory<Program>
 | **F8-Auditoria** | §14.2.5, D8 | Crear y modificar un repartidor registra ambas fechas en hora de Bolivia (`-04:00`); ruta, paradas y paquetes devuelven sus fechas de auditoría; la `fechaHora` de una constancia y de una incidencia sale del reloj inyectado y se devuelve en `-04:00` (D7, D8) | — |
 | **F9-Respuestas** | §11, A5 | `/health` anónimo con `{estado, componentes}` de la base y el broker; registrar repartidor, crear, optimizar, iniciar, confirmar, reportar incidencia, completar y cancelar → 200 con el recurso | Broker caído → 503 con `broker` en `NO_DISPONIBLE` |
 | **F10-OutboxAtomico** | §9, §21.2, M4 | Publicador real `OutboxIntegrationEventPublisher` (sin capturador): confirmar una entrega → 200, la parada queda `ENTREGADO` y PostgreSQL guarda una sola fila en `outbox_messages` con `routing_key` `entrega.confirmada`, el payload con `rutaId`, `paradaId`, `paqueteId` y la constancia, y `procesado_en` nulo (pendiente del relay) | Confirmar otra vez la misma parada → 409 `I4_TRANSICION_INVALIDA` y el total de filas de `outbox_messages` no cambia |
+| **F11-UnaTransaccionPorOperacion** | §8.2, §14.4 | Crear una ruta y cancelarla → 200, cada operación hace **un solo** `SaveChanges` (interceptor de prueba `RegistroDeGuardados`); tras cancelar, la ruta queda `CANCELADA`, el paquete `POR_ASIGNAR` y el repartidor disponible | Cancelar una ruta ya cancelada → 409 `I13_RUTA_NO_CANCELABLE`, ningún `SaveChanges`, y la ruta sigue `CANCELADA` con el paquete `POR_ASIGNAR` |
 
 Fuera de los flujos, `EntornoSmokeTests` (solo `[Trait("Capa", "Integracion")]`) comprueba que el entorno arranca: `GET /api/entregas` de un día sin rutas responde 200 con lista vacía.
 
