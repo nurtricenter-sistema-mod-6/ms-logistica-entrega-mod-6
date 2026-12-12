@@ -172,7 +172,9 @@ Ninguna entrada realista del cliente produce un 500, y eso se prueba con tests.
 - M3: un fallo transitorio se reintenta una vez y después va a la DLQ; un payload que viola el contrato
   (incluida una `DomainException`) va directo a la DLQ.
 - M4: el Outbox se escribe en la misma transacción que el agregado y lo publica un relay con publisher
-  confirms; `message_id` es el Id de la fila.
+  confirms; `message_id` es el Id de la fila. El relay toma las filas con bloqueo de fila que salta las bloqueadas
+  (cada fila la publica una sola réplica) y aparta una fila (`fallido_en`) tras 10 intentos fallidos con el
+  broker disponible; una caída del broker no cuenta intentos.
 - M5: el Inbox (`message_id` + efecto) se guarda en una sola transacción. M6: los manejadores además son
   idempotentes.
 - M7: ids UUID en texto, fechas `YYYY-MM-DD`, coordenadas como número; cada evento conserva el estilo de

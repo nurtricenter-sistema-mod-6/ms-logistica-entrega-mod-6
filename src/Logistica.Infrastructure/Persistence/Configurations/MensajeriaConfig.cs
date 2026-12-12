@@ -19,7 +19,11 @@ public sealed class OutboxMessageConfig : IEntityTypeConfiguration<OutboxMessage
         builder.Property(m => m.Payload).HasColumnName("payload").IsRequired();
         builder.Property(m => m.OcurridoEn).HasColumnName("ocurrido_en").IsRequired();
         builder.Property(m => m.ProcesadoEn).HasColumnName("procesado_en");
-        builder.HasIndex(m => m.ProcesadoEn);
+        builder.Property(m => m.Intentos).HasColumnName("intentos").HasDefaultValue(0).IsRequired();
+        builder.Property(m => m.UltimoError).HasColumnName("ultimo_error").HasMaxLength(500);
+        builder.Property(m => m.FallidoEn).HasColumnName("fallido_en");
+        // Pendientes = procesado_en y fallido_en nulos, en orden de ocurrido_en (ProcesadorOutbox).
+        builder.HasIndex(m => new { m.ProcesadoEn, m.FallidoEn, m.OcurridoEn });
     }
 }
 

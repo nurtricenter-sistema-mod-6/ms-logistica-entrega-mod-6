@@ -254,6 +254,16 @@ namespace Logistica.Infrastructure.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<DateTime?>("FallidoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fallido_en");
+
+                    b.Property<int>("Intentos")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("intentos");
+
                     b.Property<DateTime>("OcurridoEn")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("ocurrido_en");
@@ -279,9 +289,14 @@ namespace Logistica.Infrastructure.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("tipo");
 
+                    b.Property<string>("UltimoError")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("ultimo_error");
+
                     b.HasKey("Id");
 
-                    b.HasIndex("ProcesadoEn");
+                    b.HasIndex("ProcesadoEn", "FallidoEn", "OcurridoEn");
 
                     b.ToTable("outbox_messages", (string)null);
                 });

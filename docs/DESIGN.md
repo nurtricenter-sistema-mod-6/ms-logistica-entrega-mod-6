@@ -176,7 +176,7 @@ BC6 no llama a ningún otro microservicio en tiempo de ejecución (A4), así que
 
 - **Sin BC5, BC3 o BC4.** No llegan mensajes nuevos; las rutas y las entregas en curso siguen funcionando con el read model local (`paquetes_recibidos`).
 - **Sin consumidores de BC1 o BC4.** Los eventos se escriben en `outbox_messages` dentro de la misma transacción que el agregado y quedan pendientes (`procesado_en` nulo) hasta que el broker los acepte.
-- **Sin broker.** `OutboxPublisherBackgroundService` reintenta cada 3 s conservando el orden y `ConsumidorEventosIntegracion` reconecta cada 5 s. `GET /health` responde 503 con `broker` en `NO_DISPONIBLE` (H2), que es lo que ve Consul.
+- **Sin broker.** `OutboxPublisherBackgroundService` reintenta cada 3 s conservando el orden, sin contar intentos de ninguna fila (§21.2), y `ConsumidorEventosIntegracion` reconecta cada 5 s. `GET /health` responde 503 con `broker` en `NO_DISPONIBLE` (H2), que es lo que ve Consul.
 - **En los tests** el broker se desactiva (`RabbitMq:Habilitado=false`) y el publicador se sustituye por uno que captura los eventos (§15.4).
 
 La idempotencia de I12 y el inbox (M5) son lo que hace segura la entrega *at-least-once* de RabbitMQ.
@@ -1995,7 +1995,7 @@ Las políticas de liberación mutan un `Repartidor` que el mismo `DbContext` ya 
 
 `JsonStringEnumConverter` se registra en **dos lugares independientes**: en `AddJsonOptions` de `Program.cs`, para el binding HTTP entrante y la respuesta saliente, y en `JsonEventos.Opciones` (camelCase), para el cuerpo de los mensajes del bus (§9.5). Sin el primero, un cuerpo `{"estado":"POR_ASIGNAR"}` se rechazaría con 400 antes de llegar al handler.
 
-Migraciones en `src/Logistica.Infrastructure/Migrations/`: `InitialStructure`, `MensajeriaOutboxInbox` (M4, M5), `AgregarFechasDeAuditoria` (D8) y `AgregarTablaEvidencias`. Se aplican al arrancar en `Development` y, en cualquier entorno, con `Database:MigrarAlArrancar=true` (`Program.cs`); el contenedor lo activa (§17).
+Migraciones en `src/Logistica.Infrastructure/Migrations/`: `InitialStructure`, `MensajeriaOutboxInbox` (M4, M5), `AgregarFechasDeAuditoria` (D8), `AgregarTablaEvidencias` y `OutboxTopeDeIntentos` (`intentos`, `ultimo_error` y `fallido_en` en `outbox_messages`, §21.2). Se aplican al arrancar en `Development` y, en cualquier entorno, con `Database:MigrarAlArrancar=true` (`Program.cs`); el contenedor lo activa (§17).
 
 ---
 
@@ -2144,6 +2144,7 @@ Proyecto `tests/Logistica.IntegrationTests`, con `WebApplicationFactory<Program>
 | **F9-Respuestas** | §11, A5 | `/health` anónimo con `{estado, componentes}` de la base y el broker; registrar repartidor, crear, optimizar, iniciar, confirmar, reportar incidencia, completar y cancelar → 200 con el recurso | Broker caído → 503 con `broker` en `NO_DISPONIBLE` |
 | **F10-OutboxAtomico** | §9, §21.2, M4 | Publicador real `OutboxIntegrationEventPublisher` (sin capturador): confirmar una entrega → 200, la parada queda `ENTREGADO` y PostgreSQL guarda una sola fila en `outbox_messages` con `routing_key` `entrega.confirmada`, el payload con `rutaId`, `paradaId`, `paqueteId` y la constancia, y `procesado_en` nulo (pendiente del relay) | Confirmar otra vez la misma parada → 409 `I4_TRANSICION_INVALIDA` y el total de filas de `outbox_messages` no cambia |
 | **F11-UnaTransaccionPorOperacion** | §8.2, §14.4 | Crear una ruta y cancelarla → 200, cada operación hace **un solo** `SaveChanges` (interceptor de prueba `RegistroDeGuardados`); tras cancelar, la ruta queda `CANCELADA`, el paquete `POR_ASIGNAR` y el repartidor disponible | Cancelar una ruta ya cancelada → 409 `I13_RUTA_NO_CANCELABLE`, ningún `SaveChanges`, y la ruta sigue `CANCELADA` con el paquete `POR_ASIGNAR` |
+| **F12-RelayOutbox** | §21.2, M4 | `ProcesadorOutbox` contra PostgreSQL con un publicador falso: una fila que falla siempre se marca `fallido_en` al décimo intento y la siguiente se publica; un fallo suma un intento, guarda `ultimo_error` y no publica las siguientes; dos ciclos concurrentes publican cada fila una sola vez (`FOR UPDATE SKIP LOCKED`) | Con el broker caído (`AsegurarConexion` falla) no se suma ningún intento ni se publica nada |
 
 Fuera de los flujos, `EntornoSmokeTests` (solo `[Trait("Capa", "Integracion")]`) comprueba que el entorno arranca: `GET /api/entregas` de un día sin rutas responde 200 con lista vacía.
 
@@ -2161,7 +2162,7 @@ Como proveedor, PactNet 5.0.1 no verifica *message pacts* ([pact-net#558](https:
 
 ### 15.6 Cobertura
 
-Regla común (K4): un test por invariante, un test de contrato por evento publicado o consumido, y Outbox e Inbox con al menos un test de integración (F4). El reporte de unit tests mide líneas sobre `Logistica.Domain` + `Logistica.Application` con `coverage.runsettings` y lo genera `powershell -File scripts/test-cobertura.ps1` en `docs/testing/coverage/` (carpeta ignorada por git).
+Regla común (K4): un test por invariante, un test de contrato por evento publicado o consumido, y Outbox e Inbox con al menos un test de integración (F4 el Inbox; F10 la escritura del Outbox y F12 su relay). El reporte de unit tests mide líneas sobre `Logistica.Domain` + `Logistica.Application` con `coverage.runsettings` y lo genera `powershell -File scripts/test-cobertura.ps1` en `docs/testing/coverage/` (carpeta ignorada por git).
 
 ### 15.7 Riesgo aceptado
 
@@ -2169,7 +2170,7 @@ Regla común (K4): un test por invariante, un test de contrato por evento public
 |---|---|
 | **Concurrencia real sobre I11** | Dos peticiones simultáneas que creen ruta para el mismo repartidor. El índice único filtrado `UX_rutas_repartidor_activa` lo cubre físicamente, pero ningún test lanza dos transacciones a la vez |
 | **Broker y Consul reales** | Los flujos de integración no levantan RabbitMQ ni Consul; los cubre la prueba de punta a punta `ms-api-gateway/pruebas/flujo-e2e.ps1` |
-| **El relay del outbox contra un RabbitMQ real** | Se prueba la escritura del outbox y el inbox, no la publicación con *publisher confirms* |
+| **El relay del outbox contra un RabbitMQ real** | Se prueban la escritura del outbox, el ciclo del relay con un publicador falso (F12) y el inbox, no la publicación con *publisher confirms* |
 
 ---
 
@@ -2195,7 +2196,7 @@ La cadena completa, en el sentido en que hay que defenderla: del enunciado del c
 | RN-13 | **I13** | `RutaEntrega.Cancelar` | `src/Logistica.Domain/Rutas/RutaEntrega.cs` | `RutaEntregaInvariantesTests.Cancelar_ruta_ya_CANCELADA_lanza_I13_RUTA_NO_CANCELABLE` |
 | RN-16, **RN-23** | **I14** | `PaqueteParaRuta` (ctor) + `ParadaEntrega` (ctor) + `RutaEntrega.ReportarIncidencia` + `PublicarIncidenciaEntregaRegistradaHandler` | `src/Logistica.Domain/Rutas/PaqueteParaRuta.cs`, `src/Logistica.Domain/Rutas/ParadaEntrega.cs`, `src/Logistica.Domain/Rutas/RutaEntrega.cs`, `src/Logistica.Application/Rutas/IntegrationEventHandlers/PublicarIncidenciaEntregaRegistradaHandler.cs` | `RutaEntregaInvariantesTests.ReportarIncidencia_conserva_PacienteId_y_ContratoCateringId_en_el_evento_I14`; `PublicarIncidenciaEntregaRegistradaHandlerTests.Handle_publica_…_con_el_payload_de_SISTEMA_8_14` |
 | RN-17 | **I15** | `RutaEntrega.RetirarParadas` + `RetirarEntregasCanceladasCommandHandler` | `src/Logistica.Domain/Rutas/RutaEntrega.cs`, `src/Logistica.Application/Rutas/RetirarEntregasCanceladas/` | `RutaEntregaRetiroParadasTests.RetirarParadas_en_ruta_en_camino_lanza_I15_RUTA_NO_PENDIENTE_PARA_RETIRO`; `RetirarEntregasCanceladasCommandHandlerTests.Handle_retira_la_parada_de_una_ruta_pendiente_y_descarta_su_paquete_I15` |
-| — | M4, M5 (Outbox, Inbox) | `OutboxIntegrationEventPublisher`, `ProcesadorMensajeIntegracion` | `src/Logistica.Infrastructure/Messaging/` | F4-InboxAtomico (`InboxAtomicoTests`), F10-OutboxAtomico (`OutboxAtomicoTests`) |
+| — | M4, M5 (Outbox, Inbox) | `OutboxIntegrationEventPublisher`, `ProcesadorMensajeIntegracion` | `src/Logistica.Infrastructure/Messaging/` | F4-InboxAtomico (`InboxAtomicoTests`), F10-OutboxAtomico (`OutboxAtomicoTests`), F12-RelayOutbox (`OutboxRelayTests`) |
 | — | S4, S5 (evidencias) | `EvidenciasController`, `PostgresEvidenciaStorage` | `src/Logistica.WebApi/Controllers/EvidenciasController.cs`, `src/Logistica.Infrastructure/Storage/` | F6-Evidencias (`EvidenciasTests`) |
 | — | D7, D8 (reloj y auditoría) | `Auditoria`, `HoraBolivia` | `src/Logistica.Infrastructure/Persistence/Auditoria.cs`, `src/Logistica.Infrastructure/Queries/HoraBolivia.cs` | F8-Auditoria (`AuditoriaTests`) |
 | **RN-15** | (no numerada: es una precondición del VO) | `DireccionGeo` (ctor) y `DireccionGeo.DistanciaHasta` | `src/Logistica.Domain/Shared/DireccionGeo.cs`, `src/Logistica.Domain/Shared/Coordenadas.cs` | `DireccionGeoTests.Crear_con_coordenadas_nulas_lanza_DIRECCION_COORDENADAS_REQUERIDAS`; `RutaEntregaOptimizacionTests.Optimizar_con_paradas_reales_de_Santa_Cruz_produce_el_orden_esperado` |
@@ -2410,7 +2411,11 @@ Qué hace BC6 con cada evento consumido está en §9.2; la serialización (camel
 
 ### 21.2 Publicación: Outbox (M4)
 
-`OutboxIntegrationEventPublisher` agrega la fila a `outbox_messages` dentro de `UnitOfWork.CommitAsync`, antes de `SaveChangesAsync`: el evento se guarda en **la misma transacción** que el agregado. `OutboxPublisherBackgroundService` (`Infrastructure/Outbox/`) lee las filas pendientes en orden y las publica con `RabbitMqPublicador` usando *publisher confirms*; el `message_id` es el `Id` de la fila y `procesado_en` marca las publicadas. Si el broker no está, reintenta sin perder el orden.
+`OutboxIntegrationEventPublisher` agrega la fila a `outbox_messages` dentro de `UnitOfWork.CommitAsync`, antes de `SaveChangesAsync`: el evento se guarda en **la misma transacción** que el agregado. `OutboxPublisherBackgroundService` (`Infrastructure/Outbox/`) ejecuta cada 3 s un ciclo de `ProcesadorOutbox`, que publica con `RabbitMqPublicador` (detrás de `IPublicadorOutbox`) usando *publisher confirms*; el `message_id` es el `Id` de la fila y `procesado_en` marca las publicadas.
+
+- **Una réplica por fila.** En una transacción toma hasta 20 filas pendientes (`procesado_en` y `fallido_en` nulos) en orden de `ocurrido_en` con `FOR UPDATE SKIP LOCKED`, y las marca antes del commit: con varias réplicas, cada fila la publica un solo relay.
+- **Broker caído.** Si `AsegurarConexion` falla, corta el ciclo sin contar intentos: la fila no tiene la culpa.
+- **Fila envenenada.** Si falla la publicación de una fila con el broker disponible, suma un intento (`intentos`, `ultimo_error`) y corta el lote para conservar el orden. Al llegar a **10 intentos** marca `fallido_en`, lo registra como error y sigue con la siguiente: la fila apartada queda para revisarla a mano. Índice sobre `(procesado_en, fallido_en, ocurrido_en)`.
 
 ### 21.3 Consumo: inbox y DLQ (M3, M5, M6)
 

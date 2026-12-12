@@ -35,6 +35,8 @@ public static class DependencyInjection
         services.Configure<RabbitMqOptions>(configuration.GetSection("RabbitMq"));
         services.AddSingleton<RabbitMqConexion>();
         services.AddSingleton<RabbitMqPublicador>();
+        services.AddSingleton<IPublicadorOutbox>(sp => sp.GetRequiredService<RabbitMqPublicador>());
+        services.AddScoped<ProcesadorOutbox>();
         services.AddScoped<IIntegrationEventPublisher, OutboxIntegrationEventPublisher>();
         services.AddHostedService<OutboxPublisherBackgroundService>();
         services.AddScoped<IManejadorEventoIntegracion, PaquetesListosManejador>();

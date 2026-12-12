@@ -15,4 +15,10 @@ public class OutboxMessage
     public string Payload { get; set; } = string.Empty;
     public DateTime OcurridoEn { get; set; }
     public DateTime? ProcesadoEn { get; set; }
+
+    // Fallos de publicación con el broker disponible. Al llegar al tope del relay la fila
+    // se aparta (FallidoEn) para que no bloquee a las que vienen detrás.
+    public int Intentos { get; set; }
+    public string? UltimoError { get; set; }
+    public DateTime? FallidoEn { get; set; }
 }
