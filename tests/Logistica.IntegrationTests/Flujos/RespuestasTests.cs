@@ -42,6 +42,8 @@ public sealed class RespuestasTests(LogisticaWebApplicationFactory factory) : IC
         using var sinBroker = factory.WithWebHostBuilder(builder =>
         {
             builder.UseSetting("RabbitMq:Habilitado", "true");
+            builder.UseSetting("RabbitMq:UserName", "usuario-de-prueba");
+            builder.UseSetting("RabbitMq:Password", "clave-de-prueba");
             builder.UseSetting("RabbitMq:HostName", "127.0.0.1");
             builder.UseSetting("RabbitMq:Port", "1");
             builder.ConfigureServices(services => services.RemoveAll<IHostedService>());

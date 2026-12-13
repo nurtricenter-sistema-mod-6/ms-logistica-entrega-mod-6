@@ -42,6 +42,15 @@ builder.Services.AddMediatR(cfg => cfg.RegisterServicesFromAssemblies(
 var jwt = builder.Configuration.GetSection("Jwt");
 var jwtSecret = jwt["Secret"]
     ?? throw new InvalidOperationException("Falta configurar Jwt:Secret (variable de entorno Jwt__Secret).");
+
+// S6: las credenciales del broker salen del .env (RabbitMq__UserName / RabbitMq__Password), sin valor
+// por defecto. Con RabbitMq:Habilitado=false (tests, sin broker) no se exigen.
+if (builder.Configuration.GetValue("RabbitMq:Habilitado", true))
+{
+    foreach (var clave in new[] { "RabbitMq:UserName", "RabbitMq:Password" })
+        if (string.IsNullOrWhiteSpace(builder.Configuration[clave]))
+            throw new InvalidOperationException($"Falta configurar {clave} (variable de entorno {clave.Replace(":", "__")}).");
+}
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
