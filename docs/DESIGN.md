@@ -1598,7 +1598,7 @@ El sufijo `…_SISTEMA_8_1x` es solo parte del nombre: el contrato que afirman e
 | **S6-SecretoJwt** (`Seguridad/SecretoJwtTests`) | §17.2, S6 | — | Sin `Jwt:Secret` el servicio no arranca |
 | **S6-CredencialesRabbitMq** (`Seguridad/CredencialesRabbitMqTests`) | §17.2, S6 | — | Con el broker habilitado, sin `RabbitMq:UserName` o `Password` el servicio no arranca |
 
-Fuera de los flujos: `EntornoSmokeTests` (solo `Capa=Integracion`: `GET /api/entregas` de un día sin rutas → 200 con lista vacía) y `ServiceDiscovery/MantenedorDeRegistroTests` (R-1, con un agente de Consul falso: se vuelve a registrar si Consul pierde el registro, no lo hace si sigue vigente y no se rinde tras 30 fallos). Esta última clase no lleva `[Trait("Capa", …)]`: corre con `dotnet test` sin filtro, no con `--filter Capa=…`.
+Fuera de los flujos: `EntornoSmokeTests` (solo `Capa=Integracion`: `GET /api/entregas` de un día sin rutas → 200 con lista vacía) y `ServiceDiscovery/MantenedorDeRegistroTests` (R-1, con un agente de Consul falso: se vuelve a registrar si Consul pierde el registro, no lo hace si sigue vigente y no se rinde tras 30 fallos). Esta última clase lleva `[Trait("Capa", "Integracion")]` y corre también con `--filter Capa=Integracion`.
 
 ### 15.5 Contrato — Pact
 

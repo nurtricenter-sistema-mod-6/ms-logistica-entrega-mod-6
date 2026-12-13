@@ -190,8 +190,8 @@ public sealed class RutaEntrega : AggregateRoot
         AddDomainEvent(new RutaCancelada(RutaId, RepartidorId, motivo, paqueteIdsNoResueltos));
     }
 
-    // I15 (§6.1, §9.2.2 DESIGN.md): the contract or the delivery date of these packages was
-    // cancelled. Only a PENDIENTE route gives them up; the remaining stops must be optimized
+    // I15 (§6.1, §9.2.2 DESIGN.md): the delivery dates of these packages were cancelled
+    // (calendario.cancelado; contrato.cancelado has no effect, R-5). Only a PENDIENTE route gives them up; the remaining stops must be optimized
     // again (I3), and a route left without stops is cancelled (I1, I13).
     public IReadOnlyCollection<PaqueteId> RetirarParadas(IReadOnlyCollection<PaqueteId> paqueteIds, string motivo)
     {

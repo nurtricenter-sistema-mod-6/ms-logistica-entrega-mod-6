@@ -266,7 +266,6 @@ integración por flujos `F<n>` contra PostgreSQL real con Testcontainers, y cont
 - Aserciones con `Assert` de xUnit. Nada de FluentAssertions.
 - Cada test lleva `[Trait("Capa", "Unit" | "Integracion" | "Contrato")]`; los de integración, además,
   `[Trait("Flujo", "F<n>-<nombre>")]` según `DESIGN.md` §15.4 (`S6-SecretoJwt` para el arranque sin secreto, `S6-CredencialesRabbitMq` sin credenciales del broker).
-  Excepción hoy: `ServiceDiscovery/MantenedorDeRegistroTests` no lleva `Capa` y solo corre con `dotnet test`
-  sin filtro.
+  `ServiceDiscovery/MantenedorDeRegistroTests` lleva `Capa=Integracion` sin `Flujo` (no usa Docker).
 - Cobertura mínima de 80 % de líneas sobre Domain + Application (§15.6); el reporte queda en
   `docs/testing/coverage/` (ignorado por git).

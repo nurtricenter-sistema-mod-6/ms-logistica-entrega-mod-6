@@ -7,6 +7,7 @@ namespace Logistica.IntegrationTests.ServiceDiscovery;
 
 // R-1: Consul en modo -dev pierde los registros al reiniciarse; la instancia lo comprueba
 // periódicamente y se vuelve a registrar, sin rendirse si Consul tarda en volver.
+[Trait("Capa", "Integracion")]
 public sealed class MantenedorDeRegistroTests
 {
     private static readonly AgentServiceRegistration Registro = new() { ID = "servicio-host", Name = "servicio" };
