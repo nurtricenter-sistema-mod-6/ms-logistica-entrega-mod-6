@@ -113,7 +113,7 @@ Es además el **único contexto que retroalimenta el flujo**: sus incidencias vu
 | Bounded Context | BC6 — Logística de entrega (subdominio genérico) |
 | Rol en el mapa de contextos | Cliente de Producción (Customer/Supplier) y de Contratos y Catering para las cancelaciones; publica eventos de notificación (Event Notification) |
 | Upstream | BC5 `ms-produccion-alimentos` (`paquetes.listos`), BC3 `ms-contratos-facturacion` (`contrato.cancelado`), BC4 `ms-catering` (`calendario.cancelado`) |
-| Downstream | BC4 `ms-catering` (`incidencia_entrega.registrada`, con efecto; BC1 `ms-pacientes-evaluacion` solo lo registra en log); `ruta.optimizada` y `entrega.confirmada` sin consumidor con efecto (informativos, M8; BC1 registra `entrega.confirmada` en log) |
+| Downstream | BC4 `ms-catering` (`incidencia_entrega.registrada`, con efecto: reposición RN-23); BC1 `ms-pacientes-evaluacion` (`entrega.confirmada` e `incidencia_entrega.registrada`, con efecto: historial de entregas del paciente, R-4); `ruta.optimizada` sin consumidor con efecto (informativo, M8) |
 | Prefijo en el gateway | `/logistica/**` (el gateway quita el prefijo y reenvía) |
 | Nombre en Consul | `ms-logistica`, con health check `GET /health` (H1, H2) |
 | Puerto | 5060 en el host; 8080 dentro del contenedor |
@@ -160,8 +160,8 @@ Esa es la **lista completa de entradas** y todas llegan por RabbitMQ (cola `ms-l
 | Evento | Routing key | Destino | Patrón DDD | Qué habilita |
 |---|---|---|---|---|
 | `RutaOptimizadaGenerada` | `ruta.optimizada` | Sin consumidor con efecto | Event Notification | Informativo (M8): que el repartidor reciba su ruta del día por un canal propio en el futuro |
-| `EntregaConfirmada` | `entrega.confirmada` | BC1 — Pacientes | Event Notification | BC1 solo lo registra en log (M8). Es el evento que habilitaría **HU-43** (§20) |
-| `IncidenciaEntregaRegistrada` | `incidencia_entrega.registrada` | BC1 — Pacientes | Event Notification | BC1 solo lo registra en log |
+| `EntregaConfirmada` | `entrega.confirmada` | BC1 — Pacientes | Event Notification | BC1 lo guarda en el historial de entregas del paciente, con la constancia (R-4). Es también el evento que habilitaría **HU-43** (§20) |
+| `IncidenciaEntregaRegistrada` | `incidencia_entrega.registrada` | BC1 — Pacientes | Event Notification | BC1 lo guarda en el historial de entregas del paciente (R-4); BC4 calcula la reposición |
 | `IncidenciaEntregaRegistrada` | `incidencia_entrega.registrada` | **BC4 — Catering** | Event Notification | BC4 evalúa RN-23 y repone un día al final del calendario; según el catálogo, solo con el motivo `PAQUETE_DANADO` |
 
 ### 2.3 La cadena del `contratoCateringId` y del `pacienteId`
@@ -251,7 +251,7 @@ Lo que BC6 aporta a HU-38 es la segunda mitad de la historia, «para poder calcu
 
 ### 4.2 HU-43 está fuera de alcance, y aun así se documenta
 
-El caso de estudio no pide notificaciones y **ningún microservicio notifica hoy** al paciente, al repartidor ni al administrador (el catálogo marca `entrega.confirmada` como informativo, M8). HU-43 se documenta aquí porque BC6 es el microservicio que la habilita, y la forma en que la habilita es concreta y verificable:
+El caso de estudio no pide notificaciones y **ningún microservicio notifica hoy** al paciente, al repartidor ni al administrador. El paciente sí puede consultar la constancia de cada entrega en BC1 (`GET /api/pacientes/{id}/entregas`, R-4), pero eso es una consulta, no una notificación. HU-43 se documenta aquí porque BC6 es el microservicio que la habilita, y la forma en que la habilita es concreta y verificable:
 
 `EntregaConfirmada` **ya se publica con su contrato definitivo** —el del catálogo de eventos, campo por campo, incluido `constancia.coordenadasConfirmacion` como campo presente aunque su valor sea opcional—. Un consumidor de notificaciones que se añadiera mañana no necesitaría ningún cambio en BC6: se suscribiría al evento tal como hoy se publica. Lo mismo vale para `IncidenciaEntregaRegistrada`, que habilitaría la notificación del caso contrario.
 
@@ -908,7 +908,7 @@ Los tres se publican por Outbox (M4): el traductor de §8.3 agrega la fila a `ou
 | `paradas[].pacienteNombre` | string | `ParadaEntrega.PacienteNombre` — presentación |
 | `paradas[].direccionEntrega` | `DireccionGeo` | `ParadaEntrega.DireccionEntrega`, con coordenadas **anidadas** |
 
-#### `EntregaConfirmada` · `entrega.confirmada` — BC6 → sin consumidor con efecto (informativo, M8; BC1 solo lo registra en log)
+#### `EntregaConfirmada` · `entrega.confirmada` — BC6 → BC1 (historial de entregas del paciente, R-4)
 
 **Cuándo se publica exactamente:** cuando `RutaEntrega.ConfirmarEntrega(paradaId, constancia)` completa con éxito, es decir, después de que la ruta haya verificado que está `EN_CAMINO` (I4), la parada haya verificado que no está resuelta (I4) y haya asignado la constancia anulando la incidencia (I5). **Nunca se publica una entrega sin evidencia**: la fila de `evidencias` se inserta en el mismo `SaveChanges` que la constancia y que el outbox del evento, así que o se guardan las tres cosas o ninguna (§12.2).
 
@@ -925,7 +925,7 @@ Los tres se publican por Outbox (M4): el traductor de §8.3 agrega la fila a `ou
 | `constancia.fechaHora` | datetime | `ConstanciaEntrega.FechaHora` — instante UTC del reloj inyectado (`TimeProvider`, D7) en el momento de confirmar |
 | `constancia.coordenadasConfirmacion` | `{latitud, longitud}`? | `ConstanciaEntrega.CoordenadasConfirmacion`, o `null`. **El campo existe siempre en el DTO** aunque su valor sea opcional (catálogo §5, M7) |
 
-#### `IncidenciaEntregaRegistrada` · `incidencia_entrega.registrada` — BC6 → BC4 (BC1 solo lo registra en log)
+#### `IncidenciaEntregaRegistrada` · `incidencia_entrega.registrada` — BC6 → BC4 y BC1 (historial de entregas del paciente, R-4)
 
 **Cuándo se publica exactamente:** cuando `RutaEntrega.ReportarIncidencia(paradaId, incidencia)` completa con éxito. Es el evento que dispara la evaluación de **RN-23** en BC4.
 
@@ -1437,7 +1437,7 @@ sequenceDiagram
         CEH->>UOW: CommitAsync
         UOW->>PUB: EntregaConfirmadaIntegrationEvent
         PUB-->>BC1: entrega.confirmada con pacienteId sin transformar
-        Note over BC1: solo lo registra en log (M8) · habilitaria HU-43
+        Note over BC1: historial de entregas del paciente (R-4) · habilitaria HU-43
         API-->>REP: 200
     end
 
@@ -2380,7 +2380,7 @@ DV-1 (reloj de la constancia y de la incidencia) está cerrada: `TimeProvider` e
 
 Está **fuera del alcance del sistema**: ningún microservicio notifica hoy al paciente, al repartidor ni al administrador. Se documenta aquí porque BC6 es el microservicio que la habilita:
 
-- **`entrega.confirmada` ya se publica con su contrato** (el catálogo de eventos del sistema): `rutaId`, `paradaId`, `paqueteId`, `pacienteId`, `pacienteNombre` y el objeto `constancia` con tipo, URL de evidencia, receptor, fecha-hora y coordenadas de confirmación, presentes aunque valgan `null`. BC1 lo consume y hoy solo lo registra en log (M8).
+- **`entrega.confirmada` ya se publica con su contrato** (el catálogo de eventos del sistema): `rutaId`, `paradaId`, `paqueteId`, `pacienteId`, `pacienteNombre` y el objeto `constancia` con tipo, URL de evidencia, receptor, fecha-hora y coordenadas de confirmación, presentes aunque valgan `null`. BC1 lo consume y lo guarda en el historial de entregas del paciente (R-4).
 - Se escribe en el outbox **en la misma transacción** que la constancia (M4): no existe un instante en el que la entrega esté grabada y el evento no.
 - Lleva `pacienteId`, la clave estable con la que un notificador localizaría al destinatario, y `urlEvidencia`, que haría útil la notificación.
 
@@ -2420,7 +2420,7 @@ Cómo participa BC6 en el sistema integrado. Las reglas comunes (M, S, H) están
 | Cola propia | `ms-logistica.eventos` (`RabbitMq:Cola`), durable, con `x-dead-letter-exchange` = `nurtricenter.events.dlx` |
 | DLQ | `ms-logistica.eventos.dlq`, enlazada al DLX |
 | Routing keys enlazadas | Una por manejador registrado (`IManejadorEventoIntegracion`): `paquetes.listos` (`PaquetesListosManejador`), `contrato.cancelado` (`ContratoCanceladoManejador`), `calendario.cancelado` (`CalendarioCanceladoManejador`) |
-| Routing keys publicadas | `ruta.optimizada` (informativo, M8), `entrega.confirmada` (informativo, M8; BC1 solo lo registra en log), `incidencia_entrega.registrada` (con efecto en BC4, que solo repone un día con `PAQUETE_DANADO`; BC1 solo lo registra en log) |
+| Routing keys publicadas | `ruta.optimizada` (informativo, M8), `entrega.confirmada` (con efecto en BC1: historial de entregas, R-4), `incidencia_entrega.registrada` (con efecto en BC4, que solo repone un día con `PAQUETE_DANADO`, y en BC1: historial de entregas) |
 
 Qué hace BC6 con cada evento consumido está en §9.2; la serialización (camelCase, enums como string, marcas en UTC) en §9.5.
 
