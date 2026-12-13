@@ -193,7 +193,7 @@ Ninguna entrada realista del cliente produce un 500, y eso se prueba con tests.
 - S6: secreto, issuer y audience salen de `JWT_SECRET`, `JWT_ISSUER`, `JWT_AUDIENCE`.
 - S8: `FallbackPolicy` autenticada; solo `/health` es anónimo. Un token con más de un `rol` no tiene ninguno.
 
-**Descubrimiento y salud (H).** H1: registro en Consul con el nombre que usa el gateway y check sobre
+**Descubrimiento y salud (H).** H1: registro en Consul con el nombre que usa el gateway (cada instancia lo comprueba periódicamente y lo rehace si Consul lo perdió, R-1) y check sobre
 `/health`. H2: `/health` comprueba la base y el broker y responde 200 o 503 con
 `{estado, componentes[{nombre, estado}]}`. H3: `X-Correlation-Id` de punta a punta: se acepta si cumple
 `^[A-Za-z0-9._-]{1,64}$` y si no se genera un GUID (nunca se rechaza); se devuelve en toda respuesta, errores incluidos;

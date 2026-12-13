@@ -2244,6 +2244,7 @@ Las claves se leen de `appsettings.json` y se sobrescriben con variables de ento
 | `Jwt:Secret`, `Jwt:Issuer`, `Jwt:Audience` | `nurtricenter-secreto-compartido-2026`, `nurtricenter-gateway`, `nurtricenter-api` | S6: los mismos valores en todos los servicios; en el contenedor salen de `JWT_SECRET`, `JWT_ISSUER` y `JWT_AUDIENCE` |
 | `RabbitMq:HostName`, `Port`, `UserName`, `Password`, `Exchange`, `Cola` | `localhost`, `5672`, `guest`, `guest`, `nurtricenter.events`, `ms-logistica.eventos` | Broker (§21.1) |
 | `ServiceDiscovery:ServiceDiscoveryAddress`, `Host`, `Port`, `ServiceId` | `http://localhost:8500`, `localhost`, `5060`, `ms-logistica` | Registro en Consul (H1) |
+| `ServiceDiscovery:ReRegistroSegundos` | `10` | Cada cuánto `ServiceRegistration` comprueba su registro y lo rehace si Consul lo perdió (R-1, `MantenedorDeRegistro`) |
 
 ### 17.3 Ejecución
 
@@ -2451,7 +2452,7 @@ Qué hace BC6 con cada evento consumido está en §9.2; la serialización (camel
 
 ### 21.5 Descubrimiento y salud (H1, H2)
 
-- **Consul (H1).** `RegisterServiceToServiceDiscovery` registra el servicio como `ms-logistica` (`ServiceDiscovery:ServiceId`) con health check a `GET /health`; el gateway lo expone bajo `/logistica/**`.
+- **Consul (H1).** `RegisterServiceToServiceDiscovery` registra el servicio como `ms-logistica` (`ServiceDiscovery:ServiceId`) con health check a `GET /health` y lo mantiene: si Consul lo pierde, lo rehace en ≤ 10 s (R-1); el gateway lo expone bajo `/logistica/**`.
 - **`/health` (H2).** Anónimo; comprueba la base y el broker (`RabbitMqHealthCheck`) y responde el JSON común `{estado, componentes[{nombre, estado}]}` con `DISPONIBLE`/`NO_DISPONIBLE`, 200 o 503 (§11.10).
 - **Contenedor.** `Dockerfile` y `docker-compose.yml` propios (§17), sin volumen de evidencias: viven en PostgreSQL.
 

@@ -12,8 +12,11 @@ namespace Logistica.WebApi.ServiceDiscovery;
 ///
 /// ServiceDiscovery:Host vacío = se usa la IP del contenedor en la red de Docker, que es la
 /// que alcanzan el Gateway y el health check; así cada réplica se registra por separado.
+///
+/// R-1: el registro se comprueba cada ServiceDiscovery:ReRegistroSegundos y se rehace si Consul
+/// lo perdió (en modo -dev, al reiniciarse). Ver <see cref="MantenedorDeRegistro"/>.
 /// </summary>
-public sealed class ServiceRegistration : IHostedService
+public sealed class ServiceRegistration : BackgroundService
 {
     private readonly IConsulClient _consulClient;
     private readonly IConfiguration _configuration;
@@ -27,7 +30,7 @@ public sealed class ServiceRegistration : IHostedService
         _logger = logger;
     }
 
-    public async Task StartAsync(CancellationToken cancellationToken)
+    protected override Task ExecuteAsync(CancellationToken stoppingToken)
     {
         string? serviceAddress = _configuration.GetValue<string>("ServiceDiscovery:Host");
         int? servicePort = _configuration.GetValue<int?>("ServiceDiscovery:Port");
@@ -36,7 +39,7 @@ public sealed class ServiceRegistration : IHostedService
         if (servicePort is null || string.IsNullOrWhiteSpace(serviceName))
         {
             _logger.LogWarning("[ServiceDiscovery] Falta configuración ServiceDiscovery:Port/ServiceId; no se registra en Consul.");
-            return;
+            return Task.CompletedTask;
         }
 
         if (string.IsNullOrWhiteSpace(serviceAddress))
@@ -67,33 +70,17 @@ public sealed class ServiceRegistration : IHostedService
 
         _registrationId = registration.ID;
 
-        // Consul puede arrancar después que este servicio: se reintenta sin bloquear el arranque.
-        _ = Task.Run(() => RegistrarConReintentoAsync(registration), CancellationToken.None);
-        await Task.CompletedTask;
+        // Consul puede arrancar después que este servicio o reiniciarse: el registro se mantiene
+        // en segundo plano sin bloquear el arranque.
+        var intervalo = TimeSpan.FromSeconds(_configuration.GetValue("ServiceDiscovery:ReRegistroSegundos", 10));
+        return new MantenedorDeRegistro(new AgenteConsul(_consulClient), intervalo, _logger)
+            .MantenerAsync(registration, stoppingToken);
     }
 
-    private async Task RegistrarConReintentoAsync(AgentServiceRegistration registration)
+    public override async Task StopAsync(CancellationToken cancellationToken)
     {
-        for (var intento = 1; intento <= 30; intento++)
-        {
-            try
-            {
-                await _consulClient.Agent.ServiceRegister(registration);
-                _logger.LogInformation(
-                    "[ServiceDiscovery] Registrado en Consul como '{ServiceId}' ({Address}:{Port}).",
-                    registration.Name, registration.Address, registration.Port);
-                return;
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning("[ServiceDiscovery] Consul no disponible ({Mensaje}); reintento {Intento}/30 en 5s.", ex.Message, intento);
-                await Task.Delay(TimeSpan.FromSeconds(5));
-            }
-        }
-    }
-
-    public async Task StopAsync(CancellationToken cancellationToken)
-    {
+        // Primero se detiene el mantenimiento, para que no vuelva a registrar tras la baja.
+        await base.StopAsync(cancellationToken);
         if (string.IsNullOrEmpty(_registrationId))
             return;
 
