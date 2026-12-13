@@ -35,7 +35,7 @@ public sealed class ProcesadorMensajeIntegracion(
         // of the handler, so the outbox rows it writes inherit it.
         var id = ContextoDeCorrelacion.EsValido(correlationId) ? correlationId! : messageId;
         using var contexto = ContextoDeCorrelacion.Establecer(id);
-        using var scopeDeLog = logger.BeginScope(new Dictionary<string, object> { ["CorrelationId"] = id });
+        using var scopeDeLog = logger.BeginScope("CorrelationId:{CorrelationId}", id);
 
         try
         {
