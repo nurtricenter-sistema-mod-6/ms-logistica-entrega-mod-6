@@ -19,7 +19,7 @@ constancia o la incidencia de cada entrega.
 | Este `CLAUDE.md` | Reglas comunes del sistema que aplican a este servicio (§5) y reglas de trabajo |
 | `docs/DESIGN.md` | Cómo está hecho el servicio hoy (21 secciones): dominio, invariantes (§6), eventos (§9), API (§11), errores (§13), persistencia (§14), pruebas (§15), decisiones (§18) y desviaciones (§19) |
 | El código | La verdad cuando un documento lo contradice (G3): se corrige uno de los dos, nunca quedan distintos |
-| `INCOHERENCIAS.md` (raíz del monorepo) | Registro global de contradicciones. No existe hasta que se registra la primera (§4) |
+| `INCOHERENCIAS.md` (raíz del repo `nurtricenter-sistema-mod-6`) | Registro global de contradicciones. No existe hasta que se registra la primera (§4) |
 
 Los contratos de los eventos vienen del catálogo de eventos del sistema; `docs/DESIGN.md` §9 dice qué
 hace BC6 con cada uno. Un contrato cambia primero en el catálogo, después en el productor y por último
@@ -98,7 +98,7 @@ Si dos fuentes se contradicen (este `CLAUDE.md`, `docs/DESIGN.md`, el código):
 1. No la resuelvas por tu cuenta ni elijas la opción que te parezca mejor.
 2. No escribas código que dependa del punto en disputa. Si podés avanzar con otra parte, seguí y dejalo
    aislado.
-3. Registrala con `/incoherencia <descripción>`: crea el `INCOHERENCIAS.md` global de la raíz del monorepo `api-integracion` (fuera del monorepo, el de la raíz de este repositorio)
+3. Registrala con `/incoherencia <descripción>`: crea el `INCOHERENCIAS.md` global del repositorio de sistema `nurtricenter-sistema-mod-6` (clonado al lado de este: `../nurtricenter-sistema-mod-6/INCOHERENCIAS.md`)
    con la primera entrada (`INC-1`) y agrega las siguientes con estado `ABIERTA`.
 4. Empezá la respuesta con `⚠ INC-<n>`, con las opciones y tu recomendación.
 5. Solo el usuario decide. Cuando decida, se anota su decisión y la entrada pasa a `RESUELTA`.

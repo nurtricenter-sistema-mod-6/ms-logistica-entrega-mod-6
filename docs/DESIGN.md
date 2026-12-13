@@ -5,7 +5,7 @@
 
 Este documento describe el microservicio **tal como está hoy**: qué modela, qué garantiza, qué expone, cómo persiste, cómo se integra y cómo se prueba. Por encima rigen las reglas comunes del sistema (resumidas, con sus ids, en [`CLAUDE.md`](../CLAUDE.md) §5) y el catálogo de eventos del sistema; aquí solo se describe cómo los aplica BC6. Las RN-xx y HU-xx son las del caso de estudio NUR-TRICENTER. Cómo levantar el servicio y usarlo está en el [README](../README.md).
 
-El código es la verdad (G3): las desviaciones vigentes están en **§19**; cada contradicción con otra fuente se registra con la skill `/incoherencia` en el `INCOHERENCIAS.md` global de la raíz del monorepo `api-integracion` (se crea con la primera).
+El código es la verdad (G3): las desviaciones vigentes están en **§19**; cada contradicción con otra fuente se registra con la skill `/incoherencia` en el `INCOHERENCIAS.md` global del repositorio de sistema `nurtricenter-sistema-mod-6` (clonado al lado de este: `../nurtricenter-sistema-mod-6/INCOHERENCIAS.md`) (se crea con la primera).
 
 ---
 
@@ -1514,7 +1514,7 @@ xUnit con `Assert` de xUnit (K4), cada clase con `[Trait("Capa", "Unit" | "Integ
 | Contrato (Pact) | `tests/Logistica.ContractTests` | `dotnet test --filter Capa=Contrato` |
 | Integración | `tests/Logistica.IntegrationTests` | `dotnet test --filter Capa=Integracion` (Docker) |
 
-La prueba de punta a punta, con broker, gateway y Consul reales, es `ms-api-gateway/pruebas/flujo-e2e.ps1` con la colección `ms-api-gateway/pruebas/postman/NUR-TRICENTER-Defensa.postman_collection.json`.
+La prueba de punta a punta, con broker, gateway y Consul reales, es `nurtricenter-sistema-mod-6/pruebas/flujo-e2e.ps1` con la colección `nurtricenter-sistema-mod-6/pruebas/postman/NUR-TRICENTER-Defensa.postman_collection.json`.
 
 ### 15.1 Domain
 
@@ -1694,9 +1694,9 @@ Variables del `.env` (plantilla `.env.example`): `JWT_SECRET`, `JWT_ISSUER`, `JW
 | Compilar | `dotnet build` (`Logistica.slnx`: 4 proyectos en `src/` y 4 en `tests/`) |
 | Local | `ConnectionStrings__Postgres=<cadena> dotnet run --project src/Logistica.WebApi` → `http://localhost:5060/swagger`. Sin RabbitMQ, `/health` responde 503 |
 | Contenedor | `docker compose up -d --build`: PostgreSQL (host 5436) y la API (host 5060, `Production`, migraciones al arrancar). Requiere la red `nurtricenter_net` de `ms-api-gateway` |
-| Sistema completo | `ms-api-gateway/docker-compose.sistema.yml` |
+| Sistema completo | `docker-compose.sistema.yml` del repo `nurtricenter-sistema-mod-6` |
 | Migración nueva | `dotnet ef migrations add <Nombre> --project src/Logistica.Infrastructure --startup-project src/Logistica.WebApi` |
-| Demostración | Colección `NUR-TRICENTER-Defensa` o `pruebas/flujo-e2e.ps1` de `ms-api-gateway`, de una pasada y contra base limpia: I11 no distingue un ensayo anterior de la demo |
+| Demostración | Colección `NUR-TRICENTER-Defensa` o `pruebas/flujo-e2e.ps1` de `nurtricenter-sistema-mod-6`, de una pasada y contra base limpia: I11 no distingue un ensayo anterior de la demo |
 
 ---
 
