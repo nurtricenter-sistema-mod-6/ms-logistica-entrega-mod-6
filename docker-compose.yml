@@ -11,7 +11,7 @@ services:
     environment:
       POSTGRES_DB: logistica_db
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ${LOGISTICA_DB_PASSWORD:-postgres}
+      POSTGRES_PASSWORD: ${LOGISTICA_DB_PASSWORD:?falta en .env (ver .env.example)}
     ports:
       - "5436:5432"
     volumes:
@@ -30,12 +30,12 @@ services:
     restart: on-failure
     environment:
       ASPNETCORE_ENVIRONMENT: Production
-      ConnectionStrings__Postgres: Host=logistica_db;Port=5432;Database=logistica_db;Username=postgres;Password=${LOGISTICA_DB_PASSWORD:-postgres}
+      ConnectionStrings__Postgres: Host=logistica_db;Port=5432;Database=logistica_db;Username=postgres;Password=${LOGISTICA_DB_PASSWORD:?falta en .env (ver .env.example)}
       Database__MigrarAlArrancar: "true"
       RabbitMq__HostName: rabbitmq
-      RabbitMq__UserName: ${RABBITMQ_USER:-guest}
-      RabbitMq__Password: ${RABBITMQ_PASSWORD:-guest}
-      Jwt__Secret: ${JWT_SECRET:-nurtricenter-secreto-compartido-2026}
+      RabbitMq__UserName: ${RABBITMQ_USER:?falta en .env (ver .env.example)}
+      RabbitMq__Password: ${RABBITMQ_PASSWORD:?falta en .env (ver .env.example)}
+      Jwt__Secret: ${JWT_SECRET:?falta en .env (ver .env.example)}
       Jwt__Issuer: ${JWT_ISSUER:-nurtricenter-gateway}
       Jwt__Audience: ${JWT_AUDIENCE:-nurtricenter-api}
       ServiceDiscovery__ServiceDiscoveryAddress: http://consul:8500

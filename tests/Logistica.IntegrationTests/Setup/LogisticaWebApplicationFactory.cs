@@ -21,6 +21,7 @@ public sealed class LogisticaWebApplicationFactory : WebApplicationFactory<Progr
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         // Sin broker ni Consul en los tests; los eventos se capturan en memoria.
+        builder.UseSetting("Jwt:Secret", TokenDePrueba.Secreto);
         builder.UseSetting("RabbitMq:Habilitado", "false");
         builder.UseSetting("ServiceDiscovery:ServiceId", "");
 

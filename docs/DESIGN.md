@@ -2241,8 +2241,8 @@ Las claves se leen de `appsettings.json` y se sobrescriben con variables de ento
 |---|---|---|
 | `ConnectionStrings:Postgres` | Sin valor en `appsettings*.json`: hay que darla siempre (variable `ConnectionStrings__Postgres`). El contenedor usa `Host=logistica_db;Port=5432;Database=logistica_db;…` | Base del servicio (`DependencyInjection.cs`) |
 | `Database:MigrarAlArrancar` | `false` (en `Development` siempre se migra) | Aplica las migraciones al arrancar (§14.4) |
-| `Jwt:Secret`, `Jwt:Issuer`, `Jwt:Audience` | `nurtricenter-secreto-compartido-2026`, `nurtricenter-gateway`, `nurtricenter-api` | S6: los mismos valores en todos los servicios; en el contenedor salen de `JWT_SECRET`, `JWT_ISSUER` y `JWT_AUDIENCE` |
-| `RabbitMq:HostName`, `Port`, `UserName`, `Password`, `Exchange`, `Cola` | `localhost`, `5672`, `guest`, `guest`, `nurtricenter.events`, `ms-logistica.eventos` | Broker (§21.1) |
+| `Jwt:Secret`, `Jwt:Issuer`, `Jwt:Audience` | Secreto: ninguno en `appsettings.json` (uno de desarrollo en `appsettings.Development.json`); `nurtricenter-gateway`, `nurtricenter-api` | S6: los mismos valores en todos los servicios; en el contenedor salen de `JWT_SECRET` (obligatorio, R-8), `JWT_ISSUER` y `JWT_AUDIENCE`. Sin `Jwt:Secret` el servicio no arranca (`SecretoJwtTests`) |
+| `RabbitMq:HostName`, `Port`, `UserName`, `Password`, `Exchange`, `Cola` | `localhost`, `5672`, `guest`, `guest` (solo un broker local de desarrollo; el compose exige `RABBITMQ_USER`/`RABBITMQ_PASSWORD` del `.env`), `nurtricenter.events`, `ms-logistica.eventos` | Broker (§21.1) |
 | `ServiceDiscovery:ServiceDiscoveryAddress`, `Host`, `Port`, `ServiceId` | `http://localhost:8500`, `localhost`, `5060`, `ms-logistica` | Registro en Consul (H1) |
 | `ServiceDiscovery:ReRegistroSegundos` | `10` | Cada cuánto `ServiceRegistration` comprueba su registro y lo rehace si Consul lo perdió (R-1, `MantenedorDeRegistro`) |
 
