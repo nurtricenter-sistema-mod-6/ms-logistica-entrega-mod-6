@@ -17,9 +17,9 @@ sobre los command handlers, políticas y traductores de eventos de `Application`
 repositorios y publicadores **fake en memoria**. Nada de EF Core, PostgreSQL,
 Testcontainers ni HTTP en este nivel.
 
-**Por qué:** `DESIGN.md` §15.1 (Domain — obligatorio) y §13.2 (Application — con
+**Por qué:** `DESIGN.md` §15.1 (Domain — obligatorio) y §15.2 (Application — con
 fakes) delimitan exactamente estos dos proyectos; la integración contra
-infraestructura real es §13.4, un nivel distinto.
+infraestructura real es §15.4, un nivel distinto.
 
 ## UT-02 · `[Trait("Capa", "Unit")]` en cada clase
 
@@ -47,7 +47,7 @@ el formato de `CLAUDE.md`, por ejemplo `// I4 (RN-16)`. Los códigos de invarian
 
 **Por qué:** `DESIGN.md` §15.1 pide que «el nombre del test cita el código de la
 invariante, de modo que una invariante sin test es visible por ausencia», y
-`CLAUDE.md` fija el formato del comentario en sus «Reglas no negociables».
+`CLAUDE.md` fija el formato del comentario en su §5 (regla D1).
 
 ## UT-05 · Caso negativo y positivo por invariante
 
@@ -101,8 +101,8 @@ documentados, incluidos los opcionales».
 El handler de un evento de integración entrante tiene un test que lo procesa dos
 veces con el mismo payload y afirma que el efecto ocurrió **una sola vez**.
 
-**Por qué:** `DESIGN.md` §15.2 — «idempotencia de los endpoints de integración:
-reprocesar el mismo evento no duplica el efecto».
+**Por qué:** `DESIGN.md` §15.2 y la regla M6 — los manejadores de eventos de integración
+son idempotentes: reprocesar el mismo evento no duplica el efecto (I12, I15).
 
 ## UT-11 · Determinismo
 
@@ -112,8 +112,8 @@ del orden de ejecución entre tests, y estado estático mutable compartido entre
 Las fechas usadas en arrange y assert son fijas, en UTC, con sufijo `Z`.
 
 **Por qué:** `Joseco.DDD.Core` construye `DomainEvent.OccuredOn` con `DateTime.Now`
-(hora local) y fija los eventos de integración en `DateTime.UtcNow` al construirse
-(`CLAUDE.md`, sección «Joseco.DDD.Core»); un test que compara contra el reloj de la
+(hora local) y los instantes de negocio salen del `TimeProvider` inyectado (D7; `CLAUDE.md`,
+sección «Joseco.DDD.Core»): los tests usan un reloj fijo (`RelojFijo`). Un test que compara contra el reloj de la
 máquina en vez de una fecha fija es no determinista y falla de forma intermitente.
 
 ## UT-12 · Datos de prueba en `TestSupport/`

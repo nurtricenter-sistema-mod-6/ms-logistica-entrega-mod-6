@@ -19,7 +19,7 @@ constancia o la incidencia de cada entrega.
 | Este `CLAUDE.md` | Reglas comunes del sistema que aplican a este servicio (§5) y reglas de trabajo |
 | `docs/DESIGN.md` | Cómo está hecho el servicio hoy (21 secciones): dominio, invariantes (§6), eventos (§9), API (§11), errores (§13), persistencia (§14), pruebas (§15), decisiones (§18) y desviaciones (§19) |
 | El código | La verdad cuando un documento lo contradice (G3): se corrige uno de los dos, nunca quedan distintos |
-| `INCOHERENCIAS.md` | Registro de contradicciones. No existe hasta que se registra la primera (§4) |
+| `INCOHERENCIAS.md` (raíz del monorepo) | Registro global de contradicciones. No existe hasta que se registra la primera (§4) |
 
 Los contratos de los eventos vienen del catálogo de eventos del sistema; `docs/DESIGN.md` §9 dice qué
 hace BC6 con cada uno. Un contrato cambia primero en el catálogo, después en el productor y por último
@@ -98,7 +98,7 @@ Si dos fuentes se contradicen (este `CLAUDE.md`, `docs/DESIGN.md`, el código):
 1. No la resuelvas por tu cuenta ni elijas la opción que te parezca mejor.
 2. No escribas código que dependa del punto en disputa. Si podés avanzar con otra parte, seguí y dejalo
    aislado.
-3. Registrala con `/incoherencia <descripción>`: crea `INCOHERENCIAS.md` en la raíz de este repositorio
+3. Registrala con `/incoherencia <descripción>`: crea el `INCOHERENCIAS.md` global de la raíz del monorepo `api-integracion` (fuera del monorepo, el de la raíz de este repositorio)
    con la primera entrada (`INC-1`) y agrega las siguientes con estado `ABIERTA`.
 4. Empezá la respuesta con `⚠ INC-<n>`, con las opciones y tu recomendación.
 5. Solo el usuario decide. Cuando decida, se anota su decisión y la entrada pasa a `RESUELTA`.
@@ -114,7 +114,8 @@ corre los unit tests y recuerda las incoherencias abiertas).
 
 ## 5. Reglas comunes del sistema
 
-**Gobierno (G).** G2: un contrato de integración cambia en orden catálogo → productor → consumidores.
+**Gobierno (G).** G1: lo transversal tiene una sola fuente de verdad (`REGLAS-MINIMAS.md` y el catálogo de
+eventos); los documentos del servicio no pueden contradecirla. G2: un contrato de integración cambia en orden catálogo → productor → consumidores.
 G3: el código es la verdad cuando un documento lo contradice.
 
 **Arquitectura (A).**
@@ -136,7 +137,8 @@ G3: el código es la verdad cuando un documento lo contradice.
 - D4: cada regla del caso vive solo en su BC dueño (BC6: rutas con geolocalización y constancia de entrega).
 - D5: todo cambio de estado que otro BC necesita conocer emite un evento.
 - D6: nunca se inventa un dato faltante (`Guid.Empty`, coordenadas por defecto). Excepción vigente:
-  `paquetes.listos` puede traer las coordenadas por defecto de producción (`DESIGN.md` §19.5, §21.7).
+  `paquetes.listos` puede traer las coordenadas por defecto de producción, la zona `"Sin zona"` y la ciudad
+  fija `"Santa Cruz de la Sierra"` (`DESIGN.md` §19.5, §21.7).
 - D7: el «hoy» del negocio se calcula en `America/La_Paz` con `TimeProvider` inyectado, nunca con
   `DateTime.Now`/`UtcNow` en Domain o Application.
 - D8: todo lo que se crea o modifica guarda `fecha_creacion` y `fecha_modificacion` como instante
@@ -169,7 +171,8 @@ Ninguna entrada realista del cliente produce un 500, y eso se prueba con tests.
 - M1: exchange topic durable `nurtricenter.events`, routing keys `<entidad>.<participio>` en snake_case,
   una cola `<servicio>.eventos`.
 - M2: DLX `nurtricenter.events.dlx` con una cola `<cola>.dlq`.
-- M3: un fallo transitorio se reintenta una vez y después va a la DLQ; un payload que viola el contrato
+- M3: un fallo transitorio (incluida una carrera de concurrencia, `DbUpdateConcurrencyException`) se
+  reintenta una vez y después va a la DLQ; un payload que viola el contrato
   (incluida una `DomainException`) va directo a la DLQ.
 - M4: el Outbox se escribe en la misma transacción que el agregado y lo publica un relay con publisher
   confirms; `message_id` es el Id de la fila. El relay toma las filas con bloqueo de fila que salta las bloqueadas
@@ -219,9 +222,9 @@ los logs de la petición y del mensaje lo incluyen (`DESIGN.md` §21.8).
   mueven. Los códigos no se inventan ni se renumeran: RN-xx y HU-xx del caso (§4), I1–I15 de §6.
 - **Dos agregados, y solo dos:** `RutaEntrega` (con `ParadaEntrega` como entidad hija) y `Repartidor`.
   `PaqueteRecibido` es un read model: no hereda de `Entity` ni se accede por `IRepository<T>` (§9.4).
-- **Una operación, un `SaveChanges`.** `PaqueteRecibidoStore` solo agrega o modifica filas trackeadas y nunca
-  llama a `SaveChangesAsync`: los cambios los guarda el `CommitAsync` del handler (§14.4). Un handler que use
-  el store y no haga commit no persiste nada.
+- **Una operación, un `SaveChanges`.** `PaqueteRecibidoStore` y `PostgresEvidenciaStorage` solo agregan o
+  modifican filas trackeadas y nunca llaman a `SaveChangesAsync`: los cambios los guarda el `CommitAsync` del
+  handler (§14.4). Un handler que use el store y no haga commit no persiste nada.
 - **Cinco invariantes viven fuera del agregado** (§6.2), y sus `Error` igual se declaran en Domain:
 
 | Código | Vive en | Por qué |
@@ -262,6 +265,8 @@ integración por flujos `F<n>` contra PostgreSQL real con Testcontainers, y cont
   `.claude/rules/*-tests.md`.
 - Aserciones con `Assert` de xUnit. Nada de FluentAssertions.
 - Cada test lleva `[Trait("Capa", "Unit" | "Integracion" | "Contrato")]`; los de integración, además,
-  `[Trait("Flujo", "F<n>-<nombre>")]` según `DESIGN.md` §15.4.
+  `[Trait("Flujo", "F<n>-<nombre>")]` según `DESIGN.md` §15.4 (`S6-SecretoJwt` para el arranque sin secreto, `S6-CredencialesRabbitMq` sin credenciales del broker).
+  Excepción hoy: `ServiceDiscovery/MantenedorDeRegistroTests` no lleva `Capa` y solo corre con `dotnet test`
+  sin filtro.
 - Cobertura mínima de 80 % de líneas sobre Domain + Application (§15.6); el reporte queda en
   `docs/testing/coverage/` (ignorado por git).

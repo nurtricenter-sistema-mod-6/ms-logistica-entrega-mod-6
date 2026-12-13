@@ -28,5 +28,5 @@ Reglas de verificación:
 
 Al final: lista de códigos incompletos, y solo eso. Sin código, sin recomendaciones de diseño.
 Si un código de §6 no existe en ninguna parte, si el código implementa una comprobación que
-§6 no declara, o si aparece un `I` fuera de I1 … I14, eso es una **incoherencia**:
+§6 no declara, o si aparece un `I` fuera de I1 … I15, eso es una **incoherencia**:
 márcala como tal y dilo en la primera línea.

@@ -27,7 +27,8 @@ Busca, en este orden de gravedad:
 5. **Excepciones nativas y `Parse` sin guarda.** Todo fallo esperable es
    `DomainException(Error)`; toda conversión de texto usa `TryParse` (DESIGN.md §13).
    Y `ErrorType` fuera de `Validation`/`Conflict` producido en Domain.
-6. **`DateTime.Now`** en vez de `UtcNow` o de una fecha recibida por parámetro.
+6. **Reloj real en Domain o Application** (`DateTime.Now`, `DateTime.UtcNow`, `DateTimeOffset.Now`/`UtcNow`)
+   en vez del `TimeProvider` inyectado o de una fecha recibida por parámetro (D7).
 
 Termina con una tabla: | # | Gravedad | Archivo:línea | Qué rompe | Arreglo |
 Ordenada por gravedad. Si no encuentras nada de un tipo, dilo explícitamente.

@@ -37,19 +37,20 @@ Fuente vinculante: `docs/DESIGN.md` §5 y §6 de este microservicio, y `docs/DES
 - **Nunca `Parse`, siempre `TryParse`** (DESIGN.md §13). Toda conversión de texto
   a enum, número, `Guid` o fecha usa `TryParse`; si falla, `DomainException` con código
   de catálogo. `Enum.Parse<T>(...)` sin guarda devuelve 500 donde debía devolver 400.
-- `DateTime.Now`. Usar `DateTime.UtcNow` o, mejor, recibir la fecha como parámetro
-  para que los tests sean deterministas (DESIGN.md §9).
+- `DateTime.Now` y `DateTime.UtcNow` (D7). El instante sale del `TimeProvider` inyectado en el
+  handler o llega como parámetro, para que los tests sean deterministas (DESIGN.md §21.6).
 - `Guid` externo en el constructor de un agregado: `Entity(Guid.Empty)` del paquete
   lanza `ArgumentException`. Los IDs se generan con `Guid.NewGuid()` dentro del factory.
 
 ## Value Objects
 - `sealed record` con validación en el factory. **No `record struct`**: los IDs tipados
   son de referencia, para que la ausencia sea `null` y no `default`.
-- Todo VO de varios campos expone `Clonar()` con copia profunda (DESIGN.md §14).
+- Todo VO de varios campos expone `Clonar()` con copia profunda (DESIGN.md §5.4).
 
 ## Eventos de dominio
 - `sealed record <Nombre> : DomainEvent` en `Domain/<Agregado>/Events/`.
 - Se registran con `AddDomainEvent(...)` dentro del agregado, en el mismo método que
   produce el cambio, después de validar.
 - `DomainEvent.OccuredOn` va con una sola `r` y el paquete lo fija con `DateTime.Now`.
-  **Todo evento de integración fija `DateTime.UtcNow` al construirse** (DESIGN.md §9).
+  Por eso **ningún evento de integración usa `OccuredOn`**: sus instantes salen del `TimeProvider`
+  en UTC (DESIGN.md §9.5, §18.6).

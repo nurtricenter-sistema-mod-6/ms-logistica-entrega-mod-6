@@ -39,8 +39,8 @@ trabajando.
      el pacto (rotulado como bootstrap si aplica, CT-08) como el lado que lo verifica
      contra el shim real.
 8. Corre `dotnet test --filter Capa=Contrato` hasta que el par esté en verde.
-9. Actualiza la columna «Estado» de la fila o filas del MAPA (`Hecho`, o `INC-<n>` si
-   aplica).
+9. Actualiza la fila del par en `docs/DESIGN.md` §15.5: agrega o corrige el test, o anota
+   `INC-<n>` si aplica.
 10. Devuelve la lista de archivos creados o modificados.
 
 ## Si el código de `src/` no cumple el catálogo o `DESIGN.md`

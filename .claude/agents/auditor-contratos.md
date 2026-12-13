@@ -14,15 +14,15 @@ productor y por último en los consumidores). Las reglas comunes están en `CLAU
 
 Para cada evento que este microservicio publica o consume, compara:
 
-| Campo en el contrato (`DESIGN.md` §9) | Tipo | ¿En el record de contrato? | ¿En el DTO del endpoint? | ¿En el Command? |
+| Campo en el contrato (`DESIGN.md` §9) | Tipo | ¿En el record de contrato? | ¿Lo lee el manejador (`IManejadorEventoIntegracion`) o el traductor? | ¿En el Command? |
 
 Reglas:
-- **Todo campo listado en el contrato, incluidos los opcionales, debe existir** en el DTO del
-  consumidor. Un campo opcional que falta es un hallazgo de gravedad alta, no baja: el
+- **Todo campo listado en el contrato, incluidos los opcionales, debe existir** en el record de
+  contrato. Un campo opcional que falta es un hallazgo de gravedad alta, no baja: el
   payload real llega y se pierde silenciosamente.
 - Los objetos anidados se mantienen anidados. Aplanar un objeto del contrato (por ejemplo
   una constancia con sus coordenadas) rompe la deserialización del payload real.
-- **Un campo cuyo tipo es una enumeración de §8 se declara con ese enum**, no como `string`
+- **Un campo cuyo tipo es una enumeración de §5.5 se declara con ese enum**, no como `string`
   (`DESIGN.md` §9). Si el DESIGN.md declara una excepción razonada, entonces el `TryParse`
   con guarda es obligatorio: un `Enum.Parse` sin guarda es un hallazgo de gravedad alta.
 - Los nombres van en camelCase en el JSON. Comprueba que la serialización fije

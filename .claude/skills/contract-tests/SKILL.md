@@ -28,7 +28,7 @@ Par recibido: `$ARGUMENTS`.
 ## Si `$ARGUMENTS` es `"todo"`
 
 Recorre los pares pendientes de `docs/DESIGN.md` §15.5, en el orden de su
-sección «Orden de ataque», repitiendo los pasos 1-4 de arriba por cada una. Un par cuya
+tabla, repitiendo los pasos 1-4 de arriba por cada una. Un par cuya
 columna «Transporte» diga "PENDIENTE" (esperando una incoherencia sin resolver) se anota
 y no bloquea a los demás; se continúa con el resto y se informa al final qué filas
 quedaron pendientes.

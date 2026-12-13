@@ -62,8 +62,8 @@ distinto de un test de serialización ya cubierto por `DESIGN.md` §15.3.
 
 El lado consumidor de un message pact —o, bajo CT-02, el lado que la actividad exige
 que quede «verificado desde el provider»— pasa el mensaje esperado por el
-handler/endpoint real que lo procesa en producción (`POST /api/integracion/*` o el
-command/handler equivalente), no solo por una aserción de forma del JSON. Si ese
+manejador real que lo procesa en producción (`IManejadorEventoIntegracion` y el
+command/handler que dispara; BC6 no tiene endpoint HTTP de integración), no solo por una aserción de forma del JSON. Si ese
 handler depende de un puerto de persistencia, ese puerto se puede sustituir por una
 implementación que captura en memoria, exactamente igual que en integración (IT-04):
 lo que se prueba aquí es el contrato de entrada (deserialización, construcción de VOs,

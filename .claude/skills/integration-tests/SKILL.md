@@ -32,7 +32,7 @@ Flujo recibido: `$ARGUMENTS`.
 ## Si `$ARGUMENTS` es `"todo"`
 
 Recorre los flujos pendientes de `docs/DESIGN.md` §15.4, en
-el orden de su sección «Orden de ataque», repitiendo los pasos 1-4 de arriba
+el orden de su tabla de flujos, repitiendo los pasos 1-4 de arriba
 por cada una. Un flujo que sigue atascado tras las 2 vueltas se anota con el
 motivo y no bloquea a los siguientes; se continúa con el resto y se informa al
 final qué filas quedaron pendientes.

@@ -18,7 +18,7 @@ particular. Todo dato específico se contrasta en tiempo de ejecución contra
 1. Recibe la lista de archivos a revisar y el par del MAPA al que corresponden.
 2. Aplica cada fila de `checklist.md` (en esta misma carpeta) a cada archivo.
 3. Contrasta cada matcher afirmado contra `docs/DESIGN.md` §9 (forma exacta del
-   evento; G1) y §13.5 (a qué par pertenece) — **nunca** contra el código de `src/`.
+   evento; G1) y §15.5 (a qué par pertenece) — **nunca** contra el código de `src/`.
 4. Comprueba que los campos opcionales del evento cubran ambos casos (presente y
    `null`), según la columna correspondiente del MAPA (CT-06).
 5. Si el par usa el shim de CT-02, comprueba que el shim invoque el traductor real (no

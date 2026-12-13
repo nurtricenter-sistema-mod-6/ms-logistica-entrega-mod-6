@@ -23,15 +23,14 @@ unit test, un nivel distinto.
 [el PostgreSQL de desarrollo]»; es el nivel que cierra el hueco de mapeos EF Core,
 índices, binding y traducción `ErrorType` → HTTP que un unit test con fakes no cubre.
 
-## IT-02 · Aislamiento: un contenedor por colección, base limpia por clase
+## IT-02 · Aislamiento: un contenedor por clase, base limpia por clase
 
-Un contenedor Postgres por colección de xUnit (`ICollectionFixture`), con las
-migraciones aplicadas al arrancar. Cada clase de test parte de una base limpia. Ningún
+Un contenedor Postgres por clase de test (`IClassFixture<LogisticaWebApplicationFactory>`,
+en `Setup/`), con las migraciones aplicadas al arrancar. Cada clase de test parte de una base limpia. Ningún
 test depende del orden de ejecución ni del resultado de otro test.
 
-**Por qué:** `DESIGN.md` §15.4 — «un contenedor por colección de xUnit, migraciones
-aplicadas al arrancar y base limpia por clase de test; los tests no dependen del
-orden».
+**Por qué:** `DESIGN.md` §15.4 — un contenedor por clase, migraciones aplicadas al
+arrancar y base limpia por clase de test; los tests no dependen del orden.
 
 ## IT-03 · `[Trait("Capa", "Integracion")]` + `[Trait("Flujo", "F<n>-<nombre>")]`
 
@@ -45,13 +44,14 @@ distinguir un flujo de otro (`CLAUDE.md`, «Pruebas»; `DESIGN.md` §15.4 —
 «cada flujo del §12 del DESIGN.md es una clase de test con
 `[Trait("Flujo", "F<n>-<nombre>")]`»).
 
-## IT-04 · Frontera: publicador de eventos capturado, entrantes por HTTP simulado
+## IT-04 · Frontera: publicador de eventos capturado, entrantes entregados al manejador
 
 En la `WebApplicationFactory`, el publicador de eventos de integración se sustituye por
 uno que **captura** los eventos publicados en memoria, para poder afirmar qué se
-publicó y con qué payload. Los eventos de integración entrantes se simulan llamando al
-endpoint HTTP de integración del microservicio (`POST /api/integracion/*` o el que
-`docs/DESIGN.md` documente). Nunca se llama a otro microservicio real ni se levanta más
+publicó y con qué payload (`CapturingIntegrationEventPublisher`). Los eventos de integración
+entrantes se entregan al manejador del consumidor (`IManejadorEventoIntegracion`) con el
+payload JSON del contrato, como hace `PrecondicionHelper`: BC6 no tiene endpoint HTTP de
+integración (`docs/DESIGN.md` §11.8). Nunca se llama a otro microservicio real ni se levanta más
 de un microservicio en el mismo test.
 
 **Por qué:** `DESIGN.md` §15.4 — «el `IIntegrationEventPublisher` se sustituye en la
@@ -123,7 +123,9 @@ revela una contradicción con `DESIGN.md`, se aplica el protocolo de incoherenci
 Una clase de test por flujo en `tests/<Proyecto>.IntegrationTests/Flujos/<Flujo>Tests.cs`,
 donde `<Flujo>` es el nombre corto del flujo tal como lo nombra su trait
 (`F<n>-<nombre>` sin el prefijo `F<n>-`). Si el proyecto de integration tests usa otra
-carpeta raíz equivalente a `Flujos/`, se documenta aquí mismo antes de usarse.
+carpeta raíz equivalente a `Flujos/`, se documenta aquí mismo antes de usarse. Hoy, además
+de `Flujos/`: `Seguridad/` (`SecretoJwtTests`, trait `S6-SecretoJwt`), `ServiceDiscovery/`
+(`MantenedorDeRegistroTests`) y `Setup/` (factory, `PrecondicionHelper`, publicador que captura).
 
 **Por qué:** mismo principio que UT-16 de `.claude/rules/unit-tests.md` — localizar sin
 buscar dónde vive el test de un flujo, esta vez organizado por flujo de caso de uso en
@@ -140,8 +142,10 @@ licencia comercial.
 
 ## IT-12 · Qué no se prueba en este nivel
 
-No se escriben tests de integración para: concurrencia (condiciones de carrera entre
-requests simultáneos), pruebas end-to-end contra otros microservicios reales, ni
+No se escriben tests de integración para: concurrencia real (dos transacciones lanzadas
+a la vez); sí se admite reproducir un entrelazado de forma determinista, paso a paso y sin
+hilos (F13), y ciclos concurrentes del relay sobre `FOR UPDATE SKIP LOCKED` (F12). Tampoco:
+pruebas end-to-end contra otros microservicios reales, ni
 validación de tamaño o tipo de archivo de una evidencia subida. Eso queda fuera de
 alcance del módulo 4 según `docs/DESIGN.md` §15.7 (o la sección equivalente que ese
 documento use para delimitar lo que el módulo 4 no cubre).
