@@ -122,6 +122,10 @@ builder.Services.RegisterServiceToServiceDiscovery(builder.Configuration);
 
 var app = builder.Build();
 
+// H3: first in the pipeline (before Swagger and ExceptionHandlingMiddleware), so every response,
+// errors included, carries X-Correlation-Id and every log line below it has it in scope.
+app.UseMiddleware<CorrelacionMiddleware>();
+
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
@@ -137,7 +141,7 @@ if (app.Environment.IsDevelopment() || app.Configuration.GetValue("Database:Migr
     db.Database.Migrate();
 }
 
-// §11.9 (D2): first in the pipeline, so every failure below it answers {codigo, mensaje}.
+// §11.9 (D2): right after the correlation, so every failure below it answers {codigo, mensaje}.
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 
 // §11.9 (D2, D2.1): an error produced by the framework without a body (path that does not

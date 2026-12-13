@@ -132,7 +132,8 @@ public sealed class ConsumidorEventosIntegracion : BackgroundService
             ? Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(ea.RoutingKey + json)))
             : ea.BasicProperties.MessageId;
 
-        var resultado = await _procesador.ProcesarAsync(ea.RoutingKey, messageId, json, ea.Redelivered, stoppingToken);
+        var resultado = await _procesador.ProcesarAsync(
+            ea.RoutingKey, messageId, json, ea.Redelivered, stoppingToken, ea.BasicProperties?.CorrelationId);
 
         switch (resultado)
         {

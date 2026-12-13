@@ -8,5 +8,5 @@ public interface IPublicadorOutbox
 {
     void AsegurarConexion();
 
-    Task PublishRawAsync(string routingKey, string jsonPayload, string messageId, CancellationToken cancellationToken = default);
+    Task PublishRawAsync(string routingKey, string jsonPayload, string messageId, string correlationId, CancellationToken cancellationToken = default);
 }

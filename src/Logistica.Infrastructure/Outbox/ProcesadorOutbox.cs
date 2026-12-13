@@ -70,13 +70,15 @@ public sealed class ProcesadorOutbox
         {
             try
             {
-                await _publicador.PublishRawAsync(mensaje.RoutingKey, mensaje.Payload, mensaje.Id.ToString(), ct);
+                await _publicador.PublishRawAsync(mensaje.RoutingKey, mensaje.Payload, mensaje.Id.ToString(),
+                    // H3: una fila anterior a la columna sale con su message_id.
+                    mensaje.CorrelationId ?? mensaje.Id.ToString(), ct);
                 mensaje.ProcesadoEn = _reloj.GetUtcNow().UtcDateTime;
                 publicados++;
 
                 _logger.LogInformation(
-                    "[Outbox] Publicado {Tipo} (routingKey={RoutingKey}, outboxId={Id}).",
-                    mensaje.Tipo, mensaje.RoutingKey, mensaje.Id);
+                    "[Outbox] Publicado {Tipo} (routingKey={RoutingKey}, outboxId={Id}, correlationId={CorrelationId}).",
+                    mensaje.Tipo, mensaje.RoutingKey, mensaje.Id, mensaje.CorrelationId ?? mensaje.Id.ToString());
             }
             catch (Exception ex)
             {

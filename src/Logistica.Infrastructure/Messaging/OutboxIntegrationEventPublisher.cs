@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Logistica.Application.Abstractions;
 using Logistica.Application.IntegrationEvents;
+using Logistica.Infrastructure.Correlacion;
 using Logistica.Infrastructure.Outbox;
 using Logistica.Infrastructure.Persistence;
 
@@ -34,6 +35,8 @@ public sealed class OutboxIntegrationEventPublisher(LogisticaDbContext context) 
             Payload = JsonSerializer.Serialize(integrationEvent, JsonEventos.Opciones),
             OcurridoEn = DateTime.UtcNow,
             ProcesadoEn = null,
+            // H3: el id de la petición o del mensaje en curso; sin contexto, uno nuevo.
+            CorrelationId = ContextoDeCorrelacion.Actual ?? ContextoDeCorrelacion.Nuevo(),
         });
 
         return Task.CompletedTask;

@@ -379,6 +379,8 @@ está en `docs/DESIGN.md` §11.
 BC6 se comunica exclusivamente por eventos, por RabbitMQ: exchange topic `nurtricenter.events`, cola
 propia `ms-logistica.eventos` con su DLQ `ms-logistica.eventos.dlq` (M1–M3). Publica con
 Transactional Outbox (M4) y consume con inbox atómico (M5); no hay HTTP entre microservicios (A4).
+Propaga `X-Correlation-Id` (H3): lo devuelve en toda respuesta, lo guarda en cada fila del outbox y lo publica como
+propiedad AMQP `correlation_id` (`docs/DESIGN.md` §21.8).
 El detalle está en `docs/DESIGN.md` §9 y §21.
 
 **Entrantes**

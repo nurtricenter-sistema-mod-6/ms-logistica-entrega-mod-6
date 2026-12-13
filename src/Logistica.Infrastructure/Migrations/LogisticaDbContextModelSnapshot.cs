@@ -260,6 +260,11 @@ namespace Logistica.Infrastructure.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("CorrelationId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("correlation_id");
+
                     b.Property<DateTime?>("FallidoEn")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("fallido_en");

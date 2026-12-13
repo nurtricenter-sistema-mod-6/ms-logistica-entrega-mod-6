@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Joseco.DDD.Core.Results;
 using Logistica.Application.Abstractions;
+using Logistica.Infrastructure.Correlacion;
 using Logistica.Infrastructure.Inbox;
 using Logistica.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -27,8 +28,15 @@ public sealed class ProcesadorMensajeIntegracion(
     ILogger<ProcesadorMensajeIntegracion> logger)
 {
     public async Task<ResultadoProcesamiento> ProcesarAsync(
-        string routingKey, string messageId, string json, bool redelivered, CancellationToken ct)
+        string routingKey, string messageId, string json, bool redelivered, CancellationToken ct,
+        string? correlationId = null)
     {
+        // H3: the message correlation_id (or, if missing or invalid, its message_id) is the context
+        // of the handler, so the outbox rows it writes inherit it.
+        var id = ContextoDeCorrelacion.EsValido(correlationId) ? correlationId! : messageId;
+        using var contexto = ContextoDeCorrelacion.Establecer(id);
+        using var scopeDeLog = logger.BeginScope(new Dictionary<string, object> { ["CorrelationId"] = id });
+
         try
         {
             using var scope = scopeFactory.CreateScope();

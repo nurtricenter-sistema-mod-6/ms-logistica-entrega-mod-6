@@ -195,7 +195,12 @@ Ninguna entrada realista del cliente produce un 500, y eso se prueba con tests.
 
 **Descubrimiento y salud (H).** H1: registro en Consul con el nombre que usa el gateway y check sobre
 `/health`. H2: `/health` comprueba la base y el broker y responde 200 o 503 con
-`{estado, componentes[{nombre, estado}]}`.
+`{estado, componentes[{nombre, estado}]}`. H3: `X-Correlation-Id` de punta a punta: se acepta si cumple
+`^[A-Za-z0-9._-]{1,64}$` y si no se genera un GUID (nunca se rechaza); se devuelve en toda respuesta, errores incluidos;
+cada fila del outbox guarda `correlation_id` (el del contexto; sin contexto, uno nuevo) y el relay lo publica como
+propiedad AMQP `correlation_id` (fila anterior sin valor: su `message_id`); el consumidor toma el `correlation_id` del
+mensaje (si falta, su `message_id`) como contexto del manejador; un job que escribe outbox abre uno nuevo por ejecución;
+los logs de la petición y del mensaje lo incluyen (`DESIGN.md` §21.8).
 
 **Clean Code y tests (K).**
 - K1: lenguaje ubicuo del caso (Paquete, Ruta, Repartidor, Constancia, Incidencia).
