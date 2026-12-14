@@ -1,0 +1,27 @@
+# pre-commit: 1) formatea los .cs del stage (Actividad 2)  2) unit tests (proyecto final).
+HOOK=pre-commit
+. "$(dirname "$0")/comun.sh"
+
+# .cs con una parte en el stage y otra sin stagear: si dotnet format los toca, lint-staged no puede
+# devolver la parte sin stagear.
+parciales=$(git diff --cached --name-only --diff-filter=ACMR -- '*.cs' | while read -r f; do
+	git diff --quiet -- "$f" || echo "  - $f"
+done)
+
+if ! npx lint-staged --quiet >"$LOG" 2>&1; then
+	if [ -n "$parciales" ]; then
+		falla "formato (lint-staged)" "Archivos a medio stagear: el formateo cambió el stage y lo no stageado ya no se puede reaplicar.
+$parciales
+→ git add <archivo>  (o git stash push --keep-index) y volvé a commitear."
+	fi
+	falla "formato (lint-staged)" "$(errores_build)
+→ dotnet format Logistica.slnx"
+fi
+ok "formato de los .cs del stage"
+
+if ! dotnet test Logistica.slnx --filter Capa=Unit --nologo -v q --logger "console;verbosity=normal" >"$LOG" 2>&1; then
+	detalle=$(tests_fallidos); [ -n "$detalle" ] || detalle=$(errores_build)
+	falla "unit tests" "$detalle
+→ dotnet test --filter Capa=Unit"
+fi
+ok "unit tests"

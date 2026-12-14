@@ -1,0 +1,15 @@
+{
+  "name": "ms-logistica-entrega-tooling",
+  "private": true,
+  "description": "Tooling de git hooks (Husky + lint-staged + commitlint). El microservicio es .NET; este package.json solo instala los hooks.",
+  "type": "module",
+  "scripts": {
+    "prepare": "husky"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.7.0"
+  }
+}

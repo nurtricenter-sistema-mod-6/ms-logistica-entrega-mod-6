@@ -1,7 +1,8 @@
 bin/
 obj/
 .vs/
-.vscode/
+.vscode/*
+!.vscode/extensions.json
 *.user
 *.suo
 node_modules/

@@ -23,11 +23,11 @@ internal static class QueryDtoMapper
 			repartidor.Vehiculo.Placa,
 			repartidor.Vehiculo.CapacidadPaquetes,
 			repartidor.Disponible,
-			HoraBolivia.De(repartidor.FechaCreacion),
+					HoraBolivia.De(repartidor.FechaCreacion),
 			HoraBolivia.De(repartidor.FechaModificacion));
 
 	public static PaqueteRecibidoDto ToDto(PaqueteRecibido paquete) =>
-		new(
+					 new(
 			paquete.PaqueteId,
 			paquete.PacienteId,
 			paquete.PacienteNombre,
