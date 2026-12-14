@@ -1914,3 +1914,10 @@ BC6 **no geocodifica**: `DireccionGeo` exige coordenadas.
 - **Outbox:** `OutboxIntegrationEventPublisher` guarda `correlation_id = ContextoDeCorrelacion.Actual ?? Nuevo()`; el relay lo publica como propiedad AMQP. BC6 no tiene jobs programados que escriban en el outbox.
 - **Consumo:** `ConsumidorEventosIntegracion` pasa el `correlation_id` del mensaje a `ProcesadorMensajeIntegracion`, que lo fija (o el `message_id` efectivo si falta o es inválido) durante inbox + efecto + outbox: los eventos que emite el manejador lo heredan.
 - **Logs:** middleware y procesador abren `ILogger.BeginScope` con `CorrelationId`; `Logging:Console:FormatterName=simple` e `IncludeScopes=true` en `appsettings.json` lo imprimen en cada línea, así `docker compose logs | grep <id>` sigue la petición y los mensajes. El relay lo incluye en el log de cada publicación.
+
+### 21.9 Despliegue continuo
+
+- **Disparo:** `release.yml` solo con push a `main`; `ci.yml` solo con pull requests (`opened`, `synchronize`, `reopened`, `review_requested`).
+- **Imagen:** se construye en el runner con el `Dockerfile` y se publica en `ghcr.io/<owner>/ms-logistica-entrega` con los tags `latest` y el sha corto. El servidor no compila.
+- **Servidor:** `deploy/docker-compose.prod.yml` (API, PostgreSQL, RabbitMQ y Consul propios del stack; solo la API publica el puerto 5060) y `deploy/deploy.sh`, que hace `pull`, `up -d` y espera `/health` (H2) hasta 90 s; si no responde 200 vuelve al tag anterior y falla el job.
+- **Secretos:** `SSH_HOST`, `SSH_USER` y `SSH_PRIVATE_KEY` en GitHub; el `.env` de producción vive solo en el servidor (S6). Guía: `docs/ci/GUIA-ACTIVIDAD-3.md`.

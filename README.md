@@ -292,3 +292,10 @@ lote de paquetes y las rutas que depende de él quedan inconsistentes.
 —o con esa CDN bloqueada— la página se sirve igual con `200 OK`, pero no dibuja nada: es la
 desviación **D-14** de `docs/DESIGN.md` §19, aceptada porque el mapa es material de
 demostración autocontenido y no toca el dominio.
+
+## 11. Despliegue continuo (Actividad 3)
+
+Un push a `main` ejecuta `.github/workflows/release.yml`: job `build` (formato, compilación y tests) y job `release`
+(imagen en GHCR, copia de `deploy/` al servidor y `deploy/deploy.sh` por SSH, que comprueba `/health` y vuelve al
+tag anterior si falla). `ci.yml` corre solo en pull requests. Preparación de la VM, secrets y monitoreo:
+`docs/ci/GUIA-ACTIVIDAD-3.md`.
