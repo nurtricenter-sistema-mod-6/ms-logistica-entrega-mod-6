@@ -1,10 +1,3 @@
-# CI de ms-logistica-entrega (Actividad 2, Módulo 6).
-# Restaura, verifica el formato (tabs, .editorconfig), compila, corre los tres niveles de tests
-# (unit, contrato e integración con Testcontainers) y analiza con SonarCloud, incluida la cobertura
-# OpenCover de Domain + Application (DESIGN.md §15.6).
-# SonarCloud necesita el secret SONAR_TOKEN y las variables SONAR_ORGANIZATION y SONAR_PROJECT_KEY;
-# sin el token, los pasos de Sonar se saltan y el resto del CI corre igual. El token solo llega a los
-# pasos begin y end del scanner: el build y los tests (código del repositorio) no lo ven.
 
 name: CI
 
