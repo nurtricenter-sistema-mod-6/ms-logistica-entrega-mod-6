@@ -11,15 +11,15 @@ HEALTH_URL="${HEALTH_URL:-http://localhost:5060/health}"
 ESPERA_SEG="${ESPERA_SEG:-90}"
 
 : "${IMAGE_TAG:?falta IMAGE_TAG}"
-[ -f .env ] || { echo "Falta .env en $(pwd) (ver .env.prod.example)" >&2; exit 1; }
+[[ -f .env ]] || { echo "Falta .env en $(pwd) (ver .env.prod.example)" >&2; exit 1; }
 
 anterior=""
-[ -f "$TAG_FILE" ] && anterior=$(cat "$TAG_FILE")
+[[ -f "$TAG_FILE" ]] && anterior=$(cat "$TAG_FILE")
 
 esperar_health() {
 	local limite=$((SECONDS + ESPERA_SEG))
 	until curl -fsS -o /dev/null "$HEALTH_URL"; do
-		[ "$SECONDS" -lt "$limite" ] || return 1
+		[[ "$SECONDS" -lt "$limite" ]] || return 1
 		sleep 3
 	done
 }
@@ -38,7 +38,7 @@ fi
 
 echo "✘ /health no respondió 200 en ${ESPERA_SEG}s" >&2
 "${COMPOSE[@]}" logs --tail=50 logistica_api >&2 || true
-if [ -n "$anterior" ] && [ "$anterior" != "$IMAGE_TAG" ]; then
+if [[ -n "$anterior" && "$anterior" != "$IMAGE_TAG" ]]; then
 	echo "→ Volviendo a $anterior" >&2
 	IMAGE_TAG="$anterior" "${COMPOSE[@]}" up -d logistica_api
 fi

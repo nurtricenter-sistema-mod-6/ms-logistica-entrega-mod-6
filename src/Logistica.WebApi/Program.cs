@@ -147,7 +147,7 @@ if (app.Environment.IsDevelopment() || app.Configuration.GetValue("Database:Migr
 {
 	using var scope = app.Services.CreateScope();
 	var db = scope.ServiceProvider.GetRequiredService<LogisticaDbContext>();
-	db.Database.Migrate();
+	await db.Database.MigrateAsync();
 }
 
 // §11.9 (D2): right after the correlation, so every failure below it answers {codigo, mensaje}.
@@ -171,6 +171,6 @@ app.MapHealthChecks("/health", new HealthCheckOptions { ResponseWriter = Respues
 	.AllowAnonymous();
 app.MapControllers();
 
-app.Run();
+await app.RunAsync();
 
 public partial class Program { }

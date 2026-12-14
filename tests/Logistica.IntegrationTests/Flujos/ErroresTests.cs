@@ -87,6 +87,62 @@ public sealed class ErroresTests : IClassFixture<LogisticaWebApplicationFactory>
 	}
 
 	[Fact]
+	public async Task Post_confirmar_sin_tipo_de_constancia_devuelve_400_SOLICITUD_INVALIDA()
+	{
+		// Arrange: S6964, an omitted enum must not default to the first value (FOTO)
+		using var form = new MultipartFormDataContent();
+		form.Add(new StringContent("Receptor"), "ReceptorNombre");
+
+		// Act
+		var response = await _client.PostAsync($"/api/rutas/{Guid.Empty}/paradas/{Guid.Empty}/confirmar", form);
+
+		// Assert
+		await AfirmarAsync(response, HttpStatusCode.BadRequest, "SOLICITUD_INVALIDA");
+	}
+
+	[Fact]
+	public async Task Post_incidencia_sin_motivo_devuelve_400_SOLICITUD_INVALIDA()
+	{
+		// Arrange: S6964, an omitted enum must not default to the first value (PACIENTE_AUSENTE)
+		using var form = new MultipartFormDataContent();
+		form.Add(new StringContent("Nadie abrió"), "Descripcion");
+
+		// Act
+		var response = await _client.PostAsync($"/api/rutas/{Guid.Empty}/paradas/{Guid.Empty}/incidencia", form);
+
+		// Assert
+		await AfirmarAsync(response, HttpStatusCode.BadRequest, "SOLICITUD_INVALIDA");
+	}
+
+	[Fact]
+	public async Task Post_repartidor_sin_capacidad_devuelve_400_SOLICITUD_INVALIDA()
+	{
+		// Arrange: S6964, an omitted number must not default to 0
+		const string cuerpo = """{"nombre":"Ana","telefono":"70000000","tipoVehiculo":"MOTO","placa":"1234ABC"}""";
+
+		// Act
+		var response = await _client.PostAsync("/api/repartidores",
+			new StringContent(cuerpo, Encoding.UTF8, "application/json"));
+
+		// Assert
+		await AfirmarAsync(response, HttpStatusCode.BadRequest, "SOLICITUD_INVALIDA");
+	}
+
+	[Fact]
+	public async Task Post_ruta_sin_repartidor_devuelve_400_SOLICITUD_INVALIDA()
+	{
+		// Arrange: S6964, an omitted Guid must not default to Guid.Empty
+		const string cuerpo = """{"fecha":"2026-01-15","paqueteIds":[]}""";
+
+		// Act
+		var response = await _client.PostAsync("/api/rutas",
+			new StringContent(cuerpo, Encoding.UTF8, "application/json"));
+
+		// Assert
+		await AfirmarAsync(response, HttpStatusCode.BadRequest, "SOLICITUD_INVALIDA");
+	}
+
+	[Fact]
 	public async Task Path_inexistente_sigue_devolviendo_404_RECURSO_NO_ENCONTRADO()
 	{
 		// Act

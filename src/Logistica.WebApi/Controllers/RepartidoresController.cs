@@ -1,5 +1,6 @@
 ﻿using Logistica.Application.Repartidores.Queries;
 using Logistica.Application.Repartidores.RegistrarRepartidor;
+using System.Text.Json.Serialization;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -37,4 +38,4 @@ public sealed record RegistrarRepartidorRequest(
 	string Telefono,
 	string TipoVehiculo,
 	string Placa,
-	int CapacidadPaquetes);
+	[property: JsonRequired] int CapacidadPaquetes);
