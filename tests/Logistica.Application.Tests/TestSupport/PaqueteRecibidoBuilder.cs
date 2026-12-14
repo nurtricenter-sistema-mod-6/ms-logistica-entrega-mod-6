@@ -1,4 +1,4 @@
-using Logistica.Application.PaquetesRecibidos;
+﻿using Logistica.Application.PaquetesRecibidos;
 
 namespace Logistica.Application.Tests.TestSupport;
 
@@ -7,30 +7,30 @@ namespace Logistica.Application.Tests.TestSupport;
 // ProcesarPaquetesListosCommandHandlerTests).
 public static class PaqueteRecibidoBuilder
 {
-    public static readonly DateOnly FechaPorDefecto = new(2026, 9, 27);
+	public static readonly DateOnly FechaPorDefecto = new(2026, 9, 27);
 
-    public static PaqueteRecibido PorAsignar(Guid? paqueteId = null, DateOnly? fechaEntrega = null)
-    {
-        var id = paqueteId ?? Guid.NewGuid();
-        var fecha = fechaEntrega ?? FechaPorDefecto;
+	public static PaqueteRecibido PorAsignar(Guid? paqueteId = null, DateOnly? fechaEntrega = null)
+	{
+		var id = paqueteId ?? Guid.NewGuid();
+		var fecha = fechaEntrega ?? FechaPorDefecto;
 
-        return new PaqueteRecibido
-        {
-            PaqueteId = id,
-            PacienteId = Guid.NewGuid(),
-            PacienteNombre = "Juan Pérez",
-            DireccionEntrega = DireccionGeoBuilder.Valida(),
-            ContratoCateringId = Guid.NewGuid(),
-            Etiqueta = new EtiquetaPaquete
-            {
-                PaqueteId = id,
-                NombrePaciente = "Juan Pérez",
-                NroIdentificacion = "1234567",
-                DireccionEntrega = DireccionGeoBuilder.Valida(),
-                Fecha = fecha,
-            },
-            FechaEntrega = fecha,
-            Estado = EstadoAsignacion.POR_ASIGNAR,
-        };
-    }
+		return new PaqueteRecibido
+		{
+			PaqueteId = id,
+			PacienteId = Guid.NewGuid(),
+			PacienteNombre = "Juan Pérez",
+			DireccionEntrega = DireccionGeoBuilder.Valida(),
+			ContratoCateringId = Guid.NewGuid(),
+			Etiqueta = new EtiquetaPaquete
+			{
+				PaqueteId = id,
+				NombrePaciente = "Juan Pérez",
+				NroIdentificacion = "1234567",
+				DireccionEntrega = DireccionGeoBuilder.Valida(),
+				Fecha = fecha,
+			},
+			FechaEntrega = fecha,
+			Estado = EstadoAsignacion.POR_ASIGNAR,
+		};
+	}
 }

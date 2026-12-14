@@ -1,4 +1,4 @@
-using Joseco.DDD.Core.Abstractions;
+﻿using Joseco.DDD.Core.Abstractions;
 
 namespace Logistica.ContractTests.Testing;
 
@@ -7,11 +7,11 @@ namespace Logistica.ContractTests.Testing;
 // that it happened.
 public sealed class FakeUnitOfWork : IUnitOfWork
 {
-    public bool Committed { get; private set; }
+	public bool Committed { get; private set; }
 
-    public Task CommitAsync(CancellationToken cancellationToken = default)
-    {
-        Committed = true;
-        return Task.CompletedTask;
-    }
+	public Task CommitAsync(CancellationToken cancellationToken = default)
+	{
+		Committed = true;
+		return Task.CompletedTask;
+	}
 }

@@ -6,7 +6,7 @@ namespace Logistica.Application.Rutas.Queries;
 // reclamos, coincidencia parcial sin distinguir mayusculas, y NO es la correlacion oficial
 // (§9.3, §10.2 DESIGN.md). El handler valida Desde <= Hasta y lanza RANGO_FECHAS_INVALIDO si no.
 public sealed record GetHistorialConstanciasQuery(
-    DateOnly Desde,
-    DateOnly Hasta,
-    Guid? PacienteId,
-    string? PacienteNombre) : IRequest<HistorialConstanciaDto[]>;
+	DateOnly Desde,
+	DateOnly Hasta,
+	Guid? PacienteId,
+	string? PacienteNombre) : IRequest<HistorialConstanciaDto[]>;

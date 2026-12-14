@@ -1,4 +1,4 @@
-using Logistica.Domain.Shared;
+﻿using Logistica.Domain.Shared;
 
 namespace Logistica.Domain.Tests.TestSupport;
 
@@ -6,6 +6,6 @@ namespace Logistica.Domain.Tests.TestSupport;
 // escenarios que no ejercitan las invariantes propias de Vehiculo.
 public static class VehiculoBuilder
 {
-    public static Vehiculo Valido(int capacidadPaquetes = 10) =>
-        Vehiculo.Crear("Motocicleta", "1234-ABC", capacidadPaquetes);
+	public static Vehiculo Valido(int capacidadPaquetes = 10) =>
+		Vehiculo.Crear("Motocicleta", "1234-ABC", capacidadPaquetes);
 }

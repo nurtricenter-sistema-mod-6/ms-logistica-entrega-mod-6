@@ -8,10 +8,10 @@ namespace Logistica.Infrastructure.Queries;
 // DESIGN.md): no repite LINQ propio contra la tabla paquetes_recibidos.
 internal sealed class GetPaquetesRecibidosHandler(IPaqueteRecibidoStore store) : IRequestHandler<GetPaquetesRecibidosQuery, PaqueteRecibidoDto[]>
 {
-    public async Task<PaqueteRecibidoDto[]> Handle(GetPaquetesRecibidosQuery request, CancellationToken cancellationToken)
-    {
-        var paquetes = await store.ConsultarAsync(request.Fecha, request.Estado, cancellationToken);
+	public async Task<PaqueteRecibidoDto[]> Handle(GetPaquetesRecibidosQuery request, CancellationToken cancellationToken)
+	{
+		var paquetes = await store.ConsultarAsync(request.Fecha, request.Estado, cancellationToken);
 
-        return paquetes.Select(QueryDtoMapper.ToDto).ToArray();
-    }
+		return paquetes.Select(QueryDtoMapper.ToDto).ToArray();
+	}
 }

@@ -1,4 +1,4 @@
-using Logistica.Domain.Rutas;
+﻿using Logistica.Domain.Rutas;
 using Logistica.Domain.Shared;
 
 namespace Logistica.Application.Tests.TestSupport;
@@ -10,39 +10,39 @@ namespace Logistica.Application.Tests.TestSupport;
 // Logistica.Domain.Tests: Application.Tests no depende de Domain.Tests (§6 del MAPA).
 public static class RutaEntregaBuilder
 {
-    public static readonly DateOnly FechaPorDefecto = new(2026, 9, 27);
+	public static readonly DateOnly FechaPorDefecto = new(2026, 9, 27);
 
-    public static DireccionGeo Origen() => DireccionGeoBuilder.Valida();
+	public static DireccionGeo Origen() => DireccionGeoBuilder.Valida();
 
-    public static PaqueteParaRuta Paquete() =>
-        PaqueteParaRuta.Crear(
-            PaqueteId.New(),
-            PacienteId.New(),
-            "Juan Perez",
-            DireccionGeoBuilder.Valida(),
-            ContratoId.New());
+	public static PaqueteParaRuta Paquete() =>
+		PaqueteParaRuta.Crear(
+			PaqueteId.New(),
+			PacienteId.New(),
+			"Juan Perez",
+			DireccionGeoBuilder.Valida(),
+			ContratoId.New());
 
-    // Recien creada por Crear(): Estado == PENDIENTE, paradas PENDIENTE con Orden == 0 (I1).
-    public static RutaEntrega Pendiente(int cantidadParadas = 1, RepartidorId? repartidorId = null, DateOnly? fecha = null)
-    {
-        var paquetes = Enumerable.Range(0, cantidadParadas).Select(_ => Paquete()).ToList();
+	// Recien creada por Crear(): Estado == PENDIENTE, paradas PENDIENTE con Orden == 0 (I1).
+	public static RutaEntrega Pendiente(int cantidadParadas = 1, RepartidorId? repartidorId = null, DateOnly? fecha = null)
+	{
+		var paquetes = Enumerable.Range(0, cantidadParadas).Select(_ => Paquete()).ToList();
 
-        return RutaEntrega.Crear(fecha ?? FechaPorDefecto, repartidorId ?? RepartidorId.New(), paquetes);
-    }
+		return RutaEntrega.Crear(fecha ?? FechaPorDefecto, repartidorId ?? RepartidorId.New(), paquetes);
+	}
 
-    // Pendiente() + Optimizar(origen): Estado sigue PENDIENTE, pero ya admite Iniciar() (I3).
-    public static RutaEntrega Optimizada(int cantidadParadas = 1, DireccionGeo? origen = null)
-    {
-        var ruta = Pendiente(cantidadParadas);
-        ruta.Optimizar(origen ?? Origen());
-        return ruta;
-    }
+	// Pendiente() + Optimizar(origen): Estado sigue PENDIENTE, pero ya admite Iniciar() (I3).
+	public static RutaEntrega Optimizada(int cantidadParadas = 1, DireccionGeo? origen = null)
+	{
+		var ruta = Pendiente(cantidadParadas);
+		ruta.Optimizar(origen ?? Origen());
+		return ruta;
+	}
 
-    // Optimizada() + Iniciar(): Estado == EN_CAMINO, paradas EN_CAMINO (precondicion de I4).
-    public static RutaEntrega EnCamino(int cantidadParadas = 1, DireccionGeo? origen = null)
-    {
-        var ruta = Optimizada(cantidadParadas, origen);
-        ruta.Iniciar();
-        return ruta;
-    }
+	// Optimizada() + Iniciar(): Estado == EN_CAMINO, paradas EN_CAMINO (precondicion de I4).
+	public static RutaEntrega EnCamino(int cantidadParadas = 1, DireccionGeo? origen = null)
+	{
+		var ruta = Optimizada(cantidadParadas, origen);
+		ruta.Iniciar();
+		return ruta;
+	}
 }

@@ -1,11 +1,20 @@
 root = true
 
-[*.cs]
-indent_style = space
-indent_size = 4
-end_of_line = crlf
+# Actividad 1 (Módulo 6): indentación con tabs forzada; dotnet format la aplica y el build la exige (IDE0055).
+[*]
+charset = utf-8
+end_of_line = lf
 insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.{cs,csproj,props,targets,slnx,xml,runsettings}]
+indent_style = tab
+indent_size = 4
+tab_width = 4
+
+[*.cs]
 charset = utf-8-bom
+dotnet_diagnostic.IDE0055.severity = error  # formato (tabs, espacios, saltos de línea) rompe el build
 
 csharp_style_namespace_declarations = file_scoped:warning
 csharp_style_var_when_type_is_apparent = true:suggestion
@@ -13,5 +22,16 @@ dotnet_style_require_accessibility_modifiers = always:warning
 dotnet_diagnostic.CS8618.severity = error   # non-nullable sin inicializar
 dotnet_diagnostic.CS1998.severity = warning # async sin await
 
-[*.{json,yml,yaml,md}]
+# Migraciones generadas por EF Core: se formatean, pero no se les exigen reglas de estilo
+[**/Migrations/*.cs]
+generated_code = true
+
+# YAML no admite tabs
+[*.{json,yml,yaml}]
+indent_style = space
+indent_size = 2
+
+# Dos espacios al final son un salto de línea en Markdown
+[*.md]
+trim_trailing_whitespace = false
 indent_size = 2

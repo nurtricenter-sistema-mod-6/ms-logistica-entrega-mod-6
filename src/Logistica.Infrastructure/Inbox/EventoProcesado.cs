@@ -1,4 +1,4 @@
-namespace Logistica.Infrastructure.Inbox;
+﻿namespace Logistica.Infrastructure.Inbox;
 
 /// <summary>
 /// Fila de la tabla EventosProcesados (patrón Inbox, complemento del Outbox del productor):
@@ -8,8 +8,8 @@ namespace Logistica.Infrastructure.Inbox;
 /// </summary>
 public class EventoProcesado
 {
-    public string MessageId { get; set; } = string.Empty;
-    public string RoutingKey { get; set; } = string.Empty;
-    public string Payload { get; set; } = string.Empty;
-    public DateTime RecibidoEn { get; set; }
+	public string MessageId { get; set; } = string.Empty;
+	public string RoutingKey { get; set; } = string.Empty;
+	public string Payload { get; set; } = string.Empty;
+	public DateTime RecibidoEn { get; set; }
 }

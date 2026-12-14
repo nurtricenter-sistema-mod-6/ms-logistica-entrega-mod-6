@@ -37,7 +37,12 @@ powershell -File scripts/test-cobertura.ps1     # reporte en docs/testing/covera
 dotnet run --project src/Logistica.WebApi       # http://localhost:5060/swagger
 dotnet ef migrations add <Nombre> --project src/Logistica.Infrastructure --startup-project src/Logistica.WebApi
 docker compose up -d --build                    # necesita la red nurtricenter_net del repositorio ms-api-gateway
+npm install && dotnet tool restore              # hooks de Husky (pre-commit, commit-msg, pre-push) y tools fijadas
+dotnet format Logistica.slnx --verify-no-changes  # lo que verifica el CI: tabs y .editorconfig
 ```
+
+Indentación con **tabs** y finales de línea LF (`.editorconfig`); IDE0055 rompe el build. CI en
+`.github/workflows/ci.yml` (formato, build, tests y SonarCloud).
 
 ## 3. Capas y estructura
 

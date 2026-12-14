@@ -2,15 +2,15 @@
 
 public sealed record PacienteId
 {
-    public Guid Value { get; }
+	public Guid Value { get; }
 
-    private PacienteId(Guid value) => Value = value;
+	private PacienteId(Guid value) => Value = value;
 
-    public static PacienteId New() => new(Guid.NewGuid());
+	public static PacienteId New() => new(Guid.NewGuid());
 
-    public static PacienteId From(Guid value)
-    {
-        TypedIdValidator.Validar(value, "pacienteId");
-        return new PacienteId(value);
-    }
+	public static PacienteId From(Guid value)
+	{
+		TypedIdValidator.Validar(value, "pacienteId");
+		return new PacienteId(value);
+	}
 }

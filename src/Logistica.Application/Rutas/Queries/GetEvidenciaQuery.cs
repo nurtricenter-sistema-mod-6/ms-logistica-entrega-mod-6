@@ -1,4 +1,4 @@
-using MediatR;
+﻿using MediatR;
 
 namespace Logistica.Application.Rutas.Queries;
 
@@ -6,7 +6,7 @@ namespace Logistica.Application.Rutas.Queries;
 // their stops (PacienteIdSolicitante comes from the "paciente_id" claim, null if missing).
 // EvidenciaId is raw route text: the handler converts it with TryParse.
 public sealed record GetEvidenciaQuery(string EvidenciaId, bool SoloPropias, Guid? PacienteIdSolicitante)
-    : IRequest<EvidenciaArchivoDto>;
+	: IRequest<EvidenciaArchivoDto>;
 
 // Sha256 (hex) is the strong ETag of the response: the row is immutable (§14.2.6).
 public sealed record EvidenciaArchivoDto(byte[] Contenido, string ContentType, string Sha256);

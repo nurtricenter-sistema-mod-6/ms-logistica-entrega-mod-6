@@ -6,8 +6,8 @@ namespace Logistica.Application.Rutas.IntegrationEventHandlers;
 
 // §8.3 DESIGN.md, catálogo de eventos (ESTADO-IMPLEMENTACION.md §5). I14 (RN-16, RN-23): traduce sin resolver el pacienteId ni el contratoCateringId, delegado a DomainToIntegrationMapper
 internal sealed class PublicarIncidenciaEntregaRegistradaHandler(IIntegrationEventPublisher publisher)
-    : INotificationHandler<IncidenciaEntregaRegistrada>
+	: INotificationHandler<IncidenciaEntregaRegistrada>
 {
-    public Task Handle(IncidenciaEntregaRegistrada notification, CancellationToken cancellationToken) =>
-        publisher.PublishAsync(DomainToIntegrationMapper.AIncidenciaEntregaRegistrada(notification), cancellationToken);
+	public Task Handle(IncidenciaEntregaRegistrada notification, CancellationToken cancellationToken) =>
+		publisher.PublishAsync(DomainToIntegrationMapper.AIncidenciaEntregaRegistrada(notification), cancellationToken);
 }
