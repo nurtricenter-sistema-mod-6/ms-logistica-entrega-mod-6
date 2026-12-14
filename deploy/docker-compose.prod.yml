@@ -1,0 +1,78 @@
+# Stack de producción de ms-logistica-entrega (Actividad 3, Módulo 6).
+# No compila nada en el servidor: usa la imagen que el CI publicó en GHCR.
+# Uso (lo ejecuta deploy.sh):  IMAGE_TAG=<sha corto> docker compose -f docker-compose.prod.yml up -d
+# Los valores salen del .env del servidor (ver .env.prod.example). Solo la API publica puerto.
+name: logistica-prod
+
+services:
+  logistica_db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: logistica_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${LOGISTICA_DB_PASSWORD:?falta en .env}
+    volumes:
+      - logistica_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d logistica_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:?falta en .env}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?falta en .env}
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      # Como usuario rabbitmq (ver el compose del gateway): como root el broker no lee .erlang.cookie.
+      test: ["CMD", "gosu", "rabbitmq", "rabbitmq-diagnostics", "-q", "ping"]
+      start_period: 30s
+      interval: 10s
+      timeout: 10s
+      retries: 10
+    restart: unless-stopped
+
+  consul:
+    image: hashicorp/consul:1.20
+    command: agent -dev -client=0.0.0.0
+    healthcheck:
+      test: ["CMD", "consul", "members"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  logistica_api:
+    image: ghcr.io/${GHCR_OWNER:-nurtricenter-sistema-mod-6}/ms-logistica-entrega:${IMAGE_TAG:?falta IMAGE_TAG}
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__Postgres: Host=logistica_db;Port=5432;Database=logistica_db;Username=postgres;Password=${LOGISTICA_DB_PASSWORD:?falta en .env}
+      Database__MigrarAlArrancar: "true"
+      RabbitMq__HostName: rabbitmq
+      RabbitMq__UserName: ${RABBITMQ_USER:?falta en .env}
+      RabbitMq__Password: ${RABBITMQ_PASSWORD:?falta en .env}
+      Jwt__Secret: ${JWT_SECRET:?falta en .env}
+      Jwt__Issuer: ${JWT_ISSUER:-nurtricenter-gateway}
+      Jwt__Audience: ${JWT_AUDIENCE:-nurtricenter-api}
+      ServiceDiscovery__ServiceDiscoveryAddress: http://consul:8500
+      ServiceDiscovery__Host: ""
+      ServiceDiscovery__Port: "8080"
+      ServiceDiscovery__ServiceId: ms-logistica
+    ports:
+      - "5060:8080"
+    depends_on:
+      logistica_db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      consul:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  logistica_postgres_data:
+  rabbitmq_data:

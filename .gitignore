@@ -12,3 +12,6 @@ node_modules/
 CLAUDE.local.md
 .codegraph/
 TestResults/
+
+# Secretos locales (S6): nunca se versionan
+.env

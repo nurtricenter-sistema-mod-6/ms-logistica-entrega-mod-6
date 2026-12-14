@@ -1,0 +1,104 @@
+# Release de ms-logistica-entrega (Actividad 3, Módulo 6): entrega continua.
+# Solo corre con un push a main. Dos jobs:
+#   build   compila, verifica el formato y corre los tests (unit, contrato e integración).
+#   release construye la imagen, la publica en GHCR, copia deploy/ al servidor por SCP y ejecuta
+#           deploy.sh por SSH, que actualiza el stack y comprueba /health (con vuelta atrás si falla).
+# Secrets: SSH_HOST, SSH_USER, SSH_PRIVATE_KEY. La imagen usa GITHUB_TOKEN (sin secret propio).
+
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false # nunca se corta un despliegue a medias
+
+env:
+  DOTNET_NOLOGO: true
+  DEPLOY_DIR: logistica # relativo al HOME del usuario SSH
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restaurar dependencias
+        run: dotnet restore Logistica.slnx
+
+      - name: Verificar formato (tabs y .editorconfig)
+        run: dotnet format Logistica.slnx --verify-no-changes --no-restore
+
+      - name: Compilar
+        run: dotnet build Logistica.slnx -c Release --no-restore
+
+      - name: Tests unit y de contrato
+        run: dotnet test Logistica.slnx -c Release --no-build --filter "Capa=Unit|Capa=Contrato"
+
+      # El runner trae Docker: Testcontainers levanta PostgreSQL real.
+      - name: Tests de integración
+        run: dotnet test Logistica.slnx -c Release --no-build --filter "Capa=Integracion"
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGEN: ghcr.io/${{ github.repository_owner }}/ms-logistica-entrega
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Calcular el tag (sha corto)
+        run: echo "IMAGE_TAG=${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+
+      - name: Login en GHCR
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$GHCR_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      # GHCR exige el nombre de la imagen en minúsculas.
+      - name: Construir y publicar la imagen
+        run: |
+          imagen="${IMAGEN,,}"
+          docker build -t "$imagen:$IMAGE_TAG" -t "$imagen:latest" .
+          docker push --all-tags "$imagen"
+
+      - name: Copiar deploy/ al servidor
+        uses: appleboy/scp-action@v1
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          source: deploy/docker-compose.prod.yml,deploy/deploy.sh
+          target: ${{ env.DEPLOY_DIR }}
+          strip_components: 1
+
+      - name: Actualizar y lanzar en el servidor
+        uses: appleboy/ssh-action@v1
+        env:
+          IMAGE_TAG: ${{ env.IMAGE_TAG }}
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          envs: IMAGE_TAG
+          timeout: 2m
+          command_timeout: 5m
+          script: bash ${{ env.DEPLOY_DIR }}/deploy.sh
+
+      - name: Cerrar sesión en GHCR
+        if: always()
+        run: docker logout ghcr.io
