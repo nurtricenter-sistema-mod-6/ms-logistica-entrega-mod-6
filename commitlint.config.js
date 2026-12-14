@@ -2,6 +2,7 @@
 // Mensajes que git genera para sus propios flujos y que se dejan pasar.
 const mensajesDeGit = [
 	/^(amend|fixup|squash)! /,
+	/^Merge (branch|remote-tracking branch|tag|pull request|commit) .+/,
 	/^(Revert|Reapply) ".+"\r?\n\r?\nThis reverts commit [0-9a-f]{7,40}/,
 ];
 

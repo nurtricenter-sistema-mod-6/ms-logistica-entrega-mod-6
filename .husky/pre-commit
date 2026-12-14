@@ -9,12 +9,15 @@ parciales=$(git diff --cached --name-only --diff-filter=ACMR -- '*.cs' | while r
 done)
 
 if ! npx lint-staged --quiet >"$LOG" 2>&1; then
-	if [ -n "$parciales" ]; then
-		falla "formato (lint-staged)" "Archivos a medio stagear: el formateo cambió el stage y lo no stageado ya no se puede reaplicar.
+	# Solo si lint-staged no pudo reaplicar lo no stageado; cualquier otro fallo muestra su error real.
+	if grep -qi 'restore unstaged changes' "$LOG"; then
+		falla "formato (lint-staged)" "No se pudieron reaplicar los cambios sin stagear después de formatear:
 $parciales
-→ git add <archivo>  (o git stash push --keep-index) y volvé a commitear."
+→ Están en el stash \"lint-staged automatic backup\": git stash list y git stash apply --index <hash>.
+→ Para evitarlo: git stash push --keep-index, commitear y git stash pop."
 	fi
-	falla "formato (lint-staged)" "$(errores_build)
+	detalle=$(errores_build); [ -n "$detalle" ] || detalle=$(tail -n 20 "$LOG" | sed 's/^/  /')
+	falla "formato (lint-staged)" "$detalle
 → dotnet format Logistica.slnx"
 fi
 ok "formato de los .cs del stage"
