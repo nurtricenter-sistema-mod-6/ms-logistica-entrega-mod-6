@@ -1614,7 +1614,7 @@ PactNet 5.0.1 no verifica *message pacts* como proveedor ([pact-net#558](https:/
 
 ### 15.6 Cobertura
 
-K4: un test por invariante, uno de contrato por evento, Outbox e Inbox con integración (F4 el inbox; F10 la escritura del outbox y F12 su relay). Umbral: **80 % de líneas** sobre `Logistica.Domain` + `Logistica.Application`, medido con `coverage.runsettings` por `powershell -File scripts/test-cobertura.ps1`, que deja el reporte en `docs/testing/coverage/` (ignorado por git).
+K4: un test por invariante, uno de contrato por evento, Outbox e Inbox con integración (F4 el inbox; F10 la escritura del outbox y F12 su relay). Umbral: **80 % de líneas** sobre `Logistica.Domain` + `Logistica.Application`, medido con `coverage.runsettings` por `powershell -File scripts/test-cobertura.ps1`, que deja el reporte en `docs/testing/coverage/` (ignorado por git). `coverage.runsettings` emite `cobertura` (reporte local) y `opencover` (lo que lee SonarCloud en el CI, `.github/workflows/ci.yml`).
 
 ### 15.7 Riesgo aceptado
 

@@ -208,6 +208,20 @@ Tres niveles, cada uno con su orquestador de generación (`/unit-tests`, `/integ
 Reporte HTML completo en `docs/testing/coverage/index.html`; regenerar con
 `powershell -File scripts/test-cobertura.ps1`.
 
+### Calidad y CI (Módulo 6)
+
+Después de clonar: `npm install` (instala los hooks de Husky) y `dotnet tool restore` (sonarscanner y
+reportgenerator, fijados en `dotnet-tools.json`). Guía completa: `docs/ci/GUIA-ACTIVIDADES-1-2.md`.
+
+| Etapa | Qué corre | Configuración |
+|---|---|---|
+| Editor | SonarQube for IDE (ex SonarLint) y `dotnet format` | `.vscode/extensions.json`, `.editorconfig` (indentación con **tabs**, LF) |
+| `dotnet build` | IDE0055 en error: una línea con espacios rompe el build | `Directory.Build.props` (`EnforceCodeStyleInBuild`) |
+| `pre-commit` | `dotnet format` sobre los `.cs` del stage y unit tests | `.husky/pre-commit`, `.lintstagedrc.mjs` |
+| `commit-msg` | Conventional Commits | `commitlint.config.js` |
+| `pre-push` | build Release, tests de unit y de contrato | `.husky/pre-push` |
+| GitHub Actions | formato, build, unit + contrato + integración, SonarCloud con cobertura | `.github/workflows/ci.yml` |
+
 
 ## 10. Cómo levantarlo
 
