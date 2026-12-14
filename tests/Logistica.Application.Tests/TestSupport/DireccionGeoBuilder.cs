@@ -1,4 +1,4 @@
-using Logistica.Domain.Shared;
+﻿using Logistica.Domain.Shared;
 
 namespace Logistica.Application.Tests.TestSupport;
 
@@ -7,7 +7,7 @@ namespace Logistica.Application.Tests.TestSupport;
 // Logistica.Domain.Tests (cada proyecto de test tiene su propio TestSupport/, §6 del MAPA).
 public static class DireccionGeoBuilder
 {
-    public static DireccionGeo Valida() =>
-        DireccionGeo.Crear("Av. San Martín", "Equipetrol", "Santa Cruz de la Sierra", null,
-            Coordenadas.Crear(-17.783206m, -63.182140m));
+	public static DireccionGeo Valida() =>
+		DireccionGeo.Crear("Av. San Martín", "Equipetrol", "Santa Cruz de la Sierra", null,
+			Coordenadas.Crear(-17.783206m, -63.182140m));
 }

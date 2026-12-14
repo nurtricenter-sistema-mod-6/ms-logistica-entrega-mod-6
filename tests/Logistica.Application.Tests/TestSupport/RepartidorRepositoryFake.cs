@@ -1,4 +1,4 @@
-using Logistica.Domain.Repartidores;
+﻿using Logistica.Domain.Repartidores;
 using Logistica.Domain.Shared;
 
 namespace Logistica.Application.Tests.TestSupport;
@@ -9,20 +9,20 @@ namespace Logistica.Application.Tests.TestSupport;
 // (§6.2 DESIGN.md) que este nivel de test no reproduce ni debe reproducir.
 public sealed class RepartidorRepositoryFake : IRepartidorRepository
 {
-    private readonly Dictionary<Guid, Repartidor> _repartidores = new();
+	private readonly Dictionary<Guid, Repartidor> _repartidores = new();
 
-    public bool TieneRutaActiva { get; set; }
+	public bool TieneRutaActiva { get; set; }
 
-    public void Agregar(Repartidor repartidor) => _repartidores[repartidor.Id] = repartidor;
+	public void Agregar(Repartidor repartidor) => _repartidores[repartidor.Id] = repartidor;
 
-    public Task<Repartidor?> GetByIdAsync(Guid id, bool readOnly = false) =>
-        Task.FromResult(_repartidores.GetValueOrDefault(id));
+	public Task<Repartidor?> GetByIdAsync(Guid id, bool readOnly = false) =>
+		Task.FromResult(_repartidores.GetValueOrDefault(id));
 
-    public Task AddAsync(Repartidor entity)
-    {
-        _repartidores[entity.Id] = entity;
-        return Task.CompletedTask;
-    }
+	public Task AddAsync(Repartidor entity)
+	{
+		_repartidores[entity.Id] = entity;
+		return Task.CompletedTask;
+	}
 
-    public Task<bool> TieneRutaActivaAsync(RepartidorId repartidorId) => Task.FromResult(TieneRutaActiva);
+	public Task<bool> TieneRutaActivaAsync(RepartidorId repartidorId) => Task.FromResult(TieneRutaActiva);
 }

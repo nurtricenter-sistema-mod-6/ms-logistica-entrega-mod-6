@@ -13,11 +13,11 @@ namespace Logistica.WebApi.Controllers;
 [Route("api/paquetes")]
 public sealed class PaquetesController(ISender sender) : ControllerBase
 {
-    [HttpGet]
-    public async Task<ActionResult<PaqueteRecibidoDto[]>> Listar(
-        [FromQuery] DateOnly fecha, [FromQuery] EstadoAsignacion? estado, CancellationToken ct)
-    {
-        var paquetes = await sender.Send(new GetPaquetesRecibidosQuery(fecha, estado), ct);
-        return Ok(paquetes);
-    }
+	[HttpGet]
+	public async Task<ActionResult<PaqueteRecibidoDto[]>> Listar(
+		[FromQuery] DateOnly fecha, [FromQuery] EstadoAsignacion? estado, CancellationToken ct)
+	{
+		var paquetes = await sender.Send(new GetPaquetesRecibidosQuery(fecha, estado), ct);
+		return Ok(paquetes);
+	}
 }

@@ -6,8 +6,8 @@ namespace Logistica.Application.Rutas.IntegrationEventHandlers;
 
 // §8.3 DESIGN.md, catálogo de eventos (ESTADO-IMPLEMENTACION.md §5)
 internal sealed class PublicarRutaOptimizadaGeneradaHandler(IIntegrationEventPublisher publisher)
-    : INotificationHandler<RutaOptimizadaGenerada>
+	: INotificationHandler<RutaOptimizadaGenerada>
 {
-    public Task Handle(RutaOptimizadaGenerada notification, CancellationToken cancellationToken) =>
-        publisher.PublishAsync(DomainToIntegrationMapper.ARutaOptimizadaGenerada(notification), cancellationToken);
+	public Task Handle(RutaOptimizadaGenerada notification, CancellationToken cancellationToken) =>
+		publisher.PublishAsync(DomainToIntegrationMapper.ARutaOptimizadaGenerada(notification), cancellationToken);
 }

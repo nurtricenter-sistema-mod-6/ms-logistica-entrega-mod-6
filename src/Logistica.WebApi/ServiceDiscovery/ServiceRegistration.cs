@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Net.Sockets;
 using Consul;
 
@@ -18,84 +18,84 @@ namespace Logistica.WebApi.ServiceDiscovery;
 /// </summary>
 public sealed class ServiceRegistration : BackgroundService
 {
-    private readonly IConsulClient _consulClient;
-    private readonly IConfiguration _configuration;
-    private readonly ILogger<ServiceRegistration> _logger;
-    private string? _registrationId;
+	private readonly IConsulClient _consulClient;
+	private readonly IConfiguration _configuration;
+	private readonly ILogger<ServiceRegistration> _logger;
+	private string? _registrationId;
 
-    public ServiceRegistration(IConsulClient consulClient, IConfiguration configuration, ILogger<ServiceRegistration> logger)
-    {
-        _consulClient = consulClient;
-        _configuration = configuration;
-        _logger = logger;
-    }
+	public ServiceRegistration(IConsulClient consulClient, IConfiguration configuration, ILogger<ServiceRegistration> logger)
+	{
+		_consulClient = consulClient;
+		_configuration = configuration;
+		_logger = logger;
+	}
 
-    protected override Task ExecuteAsync(CancellationToken stoppingToken)
-    {
-        string? serviceAddress = _configuration.GetValue<string>("ServiceDiscovery:Host");
-        int? servicePort = _configuration.GetValue<int?>("ServiceDiscovery:Port");
-        string? serviceName = _configuration.GetValue<string>("ServiceDiscovery:ServiceId");
+	protected override Task ExecuteAsync(CancellationToken stoppingToken)
+	{
+		string? serviceAddress = _configuration.GetValue<string>("ServiceDiscovery:Host");
+		int? servicePort = _configuration.GetValue<int?>("ServiceDiscovery:Port");
+		string? serviceName = _configuration.GetValue<string>("ServiceDiscovery:ServiceId");
 
-        if (servicePort is null || string.IsNullOrWhiteSpace(serviceName))
-        {
-            _logger.LogWarning("[ServiceDiscovery] Falta configuración ServiceDiscovery:Port/ServiceId; no se registra en Consul.");
-            return Task.CompletedTask;
-        }
+		if (servicePort is null || string.IsNullOrWhiteSpace(serviceName))
+		{
+			_logger.LogWarning("[ServiceDiscovery] Falta configuración ServiceDiscovery:Port/ServiceId; no se registra en Consul.");
+			return Task.CompletedTask;
+		}
 
-        if (string.IsNullOrWhiteSpace(serviceAddress))
-            serviceAddress = ObtenerIpLocal();
+		if (string.IsNullOrWhiteSpace(serviceAddress))
+			serviceAddress = ObtenerIpLocal();
 
-        // Fuera de Docker (dotnet run) el servicio corre en el host y Consul en un contenedor:
-        // "localhost" ahí sería el propio contenedor, así que el health check usa
-        // host.docker.internal, que es cómo Docker Desktop deja que un contenedor alcance al host.
-        string healthCheckAddress = serviceAddress.Replace("localhost", "host.docker.internal");
+		// Fuera de Docker (dotnet run) el servicio corre en el host y Consul en un contenedor:
+		// "localhost" ahí sería el propio contenedor, así que el health check usa
+		// host.docker.internal, que es cómo Docker Desktop deja que un contenedor alcance al host.
+		string healthCheckAddress = serviceAddress.Replace("localhost", "host.docker.internal");
 
-        var registration = new AgentServiceRegistration
-        {
-            ID = $"{serviceName}-{Dns.GetHostName()}-{servicePort}",
-            Name = serviceName,
-            Address = serviceAddress,
-            Port = servicePort.Value,
-            Tags = new[] { "nurtricenter", "dotnet", "logistica" },
-            Check = new AgentServiceCheck
-            {
-                HTTP = $"http://{healthCheckAddress}:{servicePort}/health",
-                // R-12: con 5 s (y 3 s de espera) una caída sale del balanceo del gateway en <= 8 s.
-                Interval = TimeSpan.FromSeconds(5),
-                Timeout = TimeSpan.FromSeconds(3),
-                DeregisterCriticalServiceAfter = TimeSpan.FromMinutes(1),
-                Method = "GET",
-            },
-        };
+		var registration = new AgentServiceRegistration
+		{
+			ID = $"{serviceName}-{Dns.GetHostName()}-{servicePort}",
+			Name = serviceName,
+			Address = serviceAddress,
+			Port = servicePort.Value,
+			Tags = new[] { "nurtricenter", "dotnet", "logistica" },
+			Check = new AgentServiceCheck
+			{
+				HTTP = $"http://{healthCheckAddress}:{servicePort}/health",
+				// R-12: con 5 s (y 3 s de espera) una caída sale del balanceo del gateway en <= 8 s.
+				Interval = TimeSpan.FromSeconds(5),
+				Timeout = TimeSpan.FromSeconds(3),
+				DeregisterCriticalServiceAfter = TimeSpan.FromMinutes(1),
+				Method = "GET",
+			},
+		};
 
-        _registrationId = registration.ID;
+		_registrationId = registration.ID;
 
-        // Consul puede arrancar después que este servicio o reiniciarse: el registro se mantiene
-        // en segundo plano sin bloquear el arranque.
-        var intervalo = TimeSpan.FromSeconds(_configuration.GetValue("ServiceDiscovery:ReRegistroSegundos", 10));
-        return new MantenedorDeRegistro(new AgenteConsul(_consulClient), intervalo, _logger)
-            .MantenerAsync(registration, stoppingToken);
-    }
+		// Consul puede arrancar después que este servicio o reiniciarse: el registro se mantiene
+		// en segundo plano sin bloquear el arranque.
+		var intervalo = TimeSpan.FromSeconds(_configuration.GetValue("ServiceDiscovery:ReRegistroSegundos", 10));
+		return new MantenedorDeRegistro(new AgenteConsul(_consulClient), intervalo, _logger)
+			.MantenerAsync(registration, stoppingToken);
+	}
 
-    public override async Task StopAsync(CancellationToken cancellationToken)
-    {
-        // Primero se detiene el mantenimiento, para que no vuelva a registrar tras la baja.
-        await base.StopAsync(cancellationToken);
-        if (string.IsNullOrEmpty(_registrationId))
-            return;
+	public override async Task StopAsync(CancellationToken cancellationToken)
+	{
+		// Primero se detiene el mantenimiento, para que no vuelva a registrar tras la baja.
+		await base.StopAsync(cancellationToken);
+		if (string.IsNullOrEmpty(_registrationId))
+			return;
 
-        try
-        {
-            await _consulClient.Agent.ServiceDeregister(_registrationId, cancellationToken);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "[ServiceDiscovery] No se pudo dar de baja del registro en Consul durante el apagado.");
-        }
-    }
+		try
+		{
+			await _consulClient.Agent.ServiceDeregister(_registrationId, cancellationToken);
+		}
+		catch (Exception ex)
+		{
+			_logger.LogWarning(ex, "[ServiceDiscovery] No se pudo dar de baja del registro en Consul durante el apagado.");
+		}
+	}
 
-    private static string ObtenerIpLocal() =>
-        Dns.GetHostAddresses(Dns.GetHostName())
-            .First(ip => ip.AddressFamily == AddressFamily.InterNetwork && !IPAddress.IsLoopback(ip))
-            .ToString();
+	private static string ObtenerIpLocal() =>
+		Dns.GetHostAddresses(Dns.GetHostName())
+			.First(ip => ip.AddressFamily == AddressFamily.InterNetwork && !IPAddress.IsLoopback(ip))
+			.ToString();
 }

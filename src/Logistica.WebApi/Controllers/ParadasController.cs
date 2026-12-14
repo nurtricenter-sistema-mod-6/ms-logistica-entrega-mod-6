@@ -18,59 +18,59 @@ namespace Logistica.WebApi.Controllers;
 [Route("api/rutas/{rutaId}/paradas/{paradaId}")]
 public sealed class ParadasController(ISender sender) : ControllerBase
 {
-    [HttpPost("confirmar")]
-    [Consumes("multipart/form-data")]
-    public async Task<ActionResult<RutaDetalleDto>> Confirmar(Guid rutaId, Guid paradaId, [FromForm] ConfirmarEntregaRequest request, CancellationToken ct)
-    {
-        await sender.Send(
-            new ConfirmarEntregaCommand(
-                rutaId,
-                paradaId,
-                request.Tipo,
-                request.Archivo?.OpenReadStream(),
-                request.Archivo?.FileName,
-                request.ReceptorNombre,
-                request.Latitud,
-                request.Longitud,
-                User.AccesoARuta()),
-            ct);
+	[HttpPost("confirmar")]
+	[Consumes("multipart/form-data")]
+	public async Task<ActionResult<RutaDetalleDto>> Confirmar(Guid rutaId, Guid paradaId, [FromForm] ConfirmarEntregaRequest request, CancellationToken ct)
+	{
+		await sender.Send(
+			new ConfirmarEntregaCommand(
+				rutaId,
+				paradaId,
+				request.Tipo,
+				request.Archivo?.OpenReadStream(),
+				request.Archivo?.FileName,
+				request.ReceptorNombre,
+				request.Latitud,
+				request.Longitud,
+				User.AccesoARuta()),
+			ct);
 
-        // A5: the write answers the route as GET /api/rutas/{id} returns it.
-        return Ok(await sender.Send(new GetRutaByIdQuery(rutaId, User.AccesoARuta()), ct));
-    }
+		// A5: the write answers the route as GET /api/rutas/{id} returns it.
+		return Ok(await sender.Send(new GetRutaByIdQuery(rutaId, User.AccesoARuta()), ct));
+	}
 
-    [HttpPost("incidencia")]
-    [Consumes("multipart/form-data")]
-    public async Task<ActionResult<RutaDetalleDto>> ReportarIncidencia(Guid rutaId, Guid paradaId, [FromForm] ReportarIncidenciaRequest request, CancellationToken ct)
-    {
-        await sender.Send(
-            new ReportarIncidenciaCommand(
-                rutaId,
-                paradaId,
-                request.Motivo,
-                request.Descripcion,
-                request.Archivo?.OpenReadStream(),
-                request.Archivo?.FileName,
-                User.AccesoARuta()),
-            ct);
+	[HttpPost("incidencia")]
+	[Consumes("multipart/form-data")]
+	public async Task<ActionResult<RutaDetalleDto>> ReportarIncidencia(Guid rutaId, Guid paradaId, [FromForm] ReportarIncidenciaRequest request, CancellationToken ct)
+	{
+		await sender.Send(
+			new ReportarIncidenciaCommand(
+				rutaId,
+				paradaId,
+				request.Motivo,
+				request.Descripcion,
+				request.Archivo?.OpenReadStream(),
+				request.Archivo?.FileName,
+				User.AccesoARuta()),
+			ct);
 
-        // A5: the write answers the route as GET /api/rutas/{id} returns it.
-        return Ok(await sender.Send(new GetRutaByIdQuery(rutaId, User.AccesoARuta()), ct));
-    }
+		// A5: the write answers the route as GET /api/rutas/{id} returns it.
+		return Ok(await sender.Send(new GetRutaByIdQuery(rutaId, User.AccesoARuta()), ct));
+	}
 }
 
 public sealed class ConfirmarEntregaRequest
 {
-    public TipoConstancia Tipo { get; set; }
-    public IFormFile? Archivo { get; set; }
-    public string ReceptorNombre { get; set; } = string.Empty;
-    public decimal? Latitud { get; set; }
-    public decimal? Longitud { get; set; }
+	public TipoConstancia Tipo { get; set; }
+	public IFormFile? Archivo { get; set; }
+	public string ReceptorNombre { get; set; } = string.Empty;
+	public decimal? Latitud { get; set; }
+	public decimal? Longitud { get; set; }
 }
 
 public sealed class ReportarIncidenciaRequest
 {
-    public MotivoIncidencia Motivo { get; set; }
-    public string Descripcion { get; set; } = string.Empty;
-    public IFormFile? Archivo { get; set; }
+	public MotivoIncidencia Motivo { get; set; }
+	public string Descripcion { get; set; } = string.Empty;
+	public IFormFile? Archivo { get; set; }
 }

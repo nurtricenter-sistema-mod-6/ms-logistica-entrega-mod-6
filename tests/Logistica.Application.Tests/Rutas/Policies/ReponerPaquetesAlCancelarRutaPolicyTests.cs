@@ -1,4 +1,4 @@
-using Logistica.Application.PaquetesRecibidos;
+﻿using Logistica.Application.PaquetesRecibidos;
 using Logistica.Application.Rutas.Policies;
 using Logistica.Application.Tests.TestSupport;
 using Logistica.Domain.Rutas.Events;
@@ -11,49 +11,49 @@ namespace Logistica.Application.Tests.Rutas.Policies;
 [Trait("Capa", "Unit")]
 public class ReponerPaquetesAlCancelarRutaPolicyTests
 {
-    [Fact]
-    public async Task Handle_marca_por_asignar_los_paquetes_no_resueltos()
-    {
-        // Arrange
-        var paquete = PaqueteRecibidoBuilder.PorAsignar() with { Estado = EstadoAsignacion.ASIGNADO };
-        var paquetesRecibidos = new PaqueteRecibidoStoreFake();
-        paquetesRecibidos.Agregar(paquete);
+	[Fact]
+	public async Task Handle_marca_por_asignar_los_paquetes_no_resueltos()
+	{
+		// Arrange
+		var paquete = PaqueteRecibidoBuilder.PorAsignar() with { Estado = EstadoAsignacion.ASIGNADO };
+		var paquetesRecibidos = new PaqueteRecibidoStoreFake();
+		paquetesRecibidos.Agregar(paquete);
 
-        var policy = new ReponerPaquetesAlCancelarRutaPolicy(paquetesRecibidos);
-        var notification = new RutaCancelada(
-            RutaId.New(),
-            RepartidorId.New(),
-            "Vehiculo averiado",
-            new[] { PaqueteId.From(paquete.PaqueteId) });
+		var policy = new ReponerPaquetesAlCancelarRutaPolicy(paquetesRecibidos);
+		var notification = new RutaCancelada(
+			RutaId.New(),
+			RepartidorId.New(),
+			"Vehiculo averiado",
+			new[] { PaqueteId.From(paquete.PaqueteId) });
 
-        // Act
-        await policy.Handle(notification, CancellationToken.None);
+		// Act
+		await policy.Handle(notification, CancellationToken.None);
 
-        // Assert
-        var paqueteActualizado = Assert.Single(paquetesRecibidos.Paquetes);
-        Assert.Equal(EstadoAsignacion.POR_ASIGNAR, paqueteActualizado.Estado); // I9 (RN-17)
-    }
+		// Assert
+		var paqueteActualizado = Assert.Single(paquetesRecibidos.Paquetes);
+		Assert.Equal(EstadoAsignacion.POR_ASIGNAR, paqueteActualizado.Estado); // I9 (RN-17)
+	}
 
-    [Fact]
-    public async Task Handle_sin_paquetes_no_resueltos_no_marca_nada()
-    {
-        // Arrange
-        var paquete = PaqueteRecibidoBuilder.PorAsignar() with { Estado = EstadoAsignacion.ASIGNADO };
-        var paquetesRecibidos = new PaqueteRecibidoStoreFake();
-        paquetesRecibidos.Agregar(paquete);
+	[Fact]
+	public async Task Handle_sin_paquetes_no_resueltos_no_marca_nada()
+	{
+		// Arrange
+		var paquete = PaqueteRecibidoBuilder.PorAsignar() with { Estado = EstadoAsignacion.ASIGNADO };
+		var paquetesRecibidos = new PaqueteRecibidoStoreFake();
+		paquetesRecibidos.Agregar(paquete);
 
-        var policy = new ReponerPaquetesAlCancelarRutaPolicy(paquetesRecibidos);
-        var notification = new RutaCancelada(
-            RutaId.New(),
-            RepartidorId.New(),
-            "Vehiculo averiado",
-            Array.Empty<PaqueteId>());
+		var policy = new ReponerPaquetesAlCancelarRutaPolicy(paquetesRecibidos);
+		var notification = new RutaCancelada(
+			RutaId.New(),
+			RepartidorId.New(),
+			"Vehiculo averiado",
+			Array.Empty<PaqueteId>());
 
-        // Act
-        await policy.Handle(notification, CancellationToken.None);
+		// Act
+		await policy.Handle(notification, CancellationToken.None);
 
-        // Assert
-        var paqueteSinCambios = Assert.Single(paquetesRecibidos.Paquetes);
-        Assert.Equal(EstadoAsignacion.ASIGNADO, paqueteSinCambios.Estado); // sin efectos (UT-06)
-    }
+		// Assert
+		var paqueteSinCambios = Assert.Single(paquetesRecibidos.Paquetes);
+		Assert.Equal(EstadoAsignacion.ASIGNADO, paqueteSinCambios.Estado); // sin efectos (UT-06)
+	}
 }

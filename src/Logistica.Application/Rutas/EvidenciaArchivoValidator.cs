@@ -9,16 +9,16 @@ namespace Logistica.Application.Rutas;
 // IEvidenciaStorage.GuardarAsync, igual que EVIDENCIA_ARCHIVO_REQUERIDO.
 internal static class EvidenciaArchivoValidator
 {
-    private static readonly string[] ExtensionesPermitidas = [".jpg", ".jpeg", ".png"];
-    private const long TamanoMaximoBytes = 5 * 1024 * 1024;
+	private static readonly string[] ExtensionesPermitidas = [".jpg", ".jpeg", ".png"];
+	private const long TamanoMaximoBytes = 5 * 1024 * 1024;
 
-    public static void Validar(Stream archivo, string? nombreArchivo)
-    {
-        var extension = Path.GetExtension(nombreArchivo ?? string.Empty);
-        if (!ExtensionesPermitidas.Contains(extension, StringComparer.OrdinalIgnoreCase))
-            throw new DomainException(RutaErrors.EvidenciaExtensionNoPermitida());
+	public static void Validar(Stream archivo, string? nombreArchivo)
+	{
+		var extension = Path.GetExtension(nombreArchivo ?? string.Empty);
+		if (!ExtensionesPermitidas.Contains(extension, StringComparer.OrdinalIgnoreCase))
+			throw new DomainException(RutaErrors.EvidenciaExtensionNoPermitida());
 
-        if (archivo.CanSeek && archivo.Length > TamanoMaximoBytes)
-            throw new DomainException(RutaErrors.EvidenciaTamanoExcedido());
-    }
+		if (archivo.CanSeek && archivo.Length > TamanoMaximoBytes)
+			throw new DomainException(RutaErrors.EvidenciaTamanoExcedido());
+	}
 }
