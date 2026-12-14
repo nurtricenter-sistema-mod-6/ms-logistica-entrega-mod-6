@@ -20,7 +20,7 @@ public static class RespuestaSalud
 			estado = Estado(reporte.Status),
 			componentes = reporte.Entries.Select(e => new { nombre = e.Key, estado = Estado(e.Value.Status) }),
 		};
-		return context.Response.WriteAsync(JsonSerializer.Serialize(cuerpo, SerializerOptions));
+		return context.Response.WriteAsync(JsonSerializer.Serialize(cuerpo, SerializerOptions), context.RequestAborted);
 	}
 
 	private static string Estado(HealthStatus estado) =>

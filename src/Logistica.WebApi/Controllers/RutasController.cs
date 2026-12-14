@@ -4,6 +4,7 @@ using Logistica.Application.Rutas.CrearRuta;
 using Logistica.Application.Rutas.IniciarRuta;
 using Logistica.Application.Rutas.OptimizarRuta;
 using Logistica.Application.Rutas.Queries;
+using System.Text.Json.Serialization;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -88,8 +89,17 @@ public sealed class RutasController(ISender sender) : ControllerBase
 		Ok(await sender.Send(new GetRutaByIdQuery(rutaId, User.AccesoARuta()), ct));
 }
 
-public sealed record CrearRutaRequest(DateOnly Fecha, Guid RepartidorId, IReadOnlyCollection<Guid> PaqueteIds);
+public sealed record CrearRutaRequest(
+	[property: JsonRequired] DateOnly Fecha,
+	[property: JsonRequired] Guid RepartidorId,
+	IReadOnlyCollection<Guid> PaqueteIds);
 
-public sealed record OptimizarRutaRequest(string Calle, string Zona, string Ciudad, string? Referencia, decimal Latitud, decimal Longitud);
+public sealed record OptimizarRutaRequest(
+	string Calle,
+	string Zona,
+	string Ciudad,
+	string? Referencia,
+	[property: JsonRequired] decimal Latitud,
+	[property: JsonRequired] decimal Longitud);
 
 public sealed record CancelarRutaRequest(string Motivo);

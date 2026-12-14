@@ -1,4 +1,5 @@
-﻿using Logistica.Application.Rutas.ConfirmarEntrega;
+﻿using System.ComponentModel.DataAnnotations;
+using Logistica.Application.Rutas.ConfirmarEntrega;
 using Logistica.Application.Rutas.Queries;
 using Logistica.Application.Rutas.ReportarIncidencia;
 using Logistica.Domain.Shared;
@@ -26,7 +27,7 @@ public sealed class ParadasController(ISender sender) : ControllerBase
 			new ConfirmarEntregaCommand(
 				rutaId,
 				paradaId,
-				request.Tipo,
+				request.Tipo!.Value, // [Required] garantiza que no es null
 				request.Archivo?.OpenReadStream(),
 				request.Archivo?.FileName,
 				request.ReceptorNombre,
@@ -47,7 +48,7 @@ public sealed class ParadasController(ISender sender) : ControllerBase
 			new ReportarIncidenciaCommand(
 				rutaId,
 				paradaId,
-				request.Motivo,
+				request.Motivo!.Value,
 				request.Descripcion,
 				request.Archivo?.OpenReadStream(),
 				request.Archivo?.FileName,
@@ -61,7 +62,8 @@ public sealed class ParadasController(ISender sender) : ControllerBase
 
 public sealed class ConfirmarEntregaRequest
 {
-	public TipoConstancia Tipo { get; set; }
+	[Required]
+	public TipoConstancia? Tipo { get; set; }
 	public IFormFile? Archivo { get; set; }
 	public string ReceptorNombre { get; set; } = string.Empty;
 	public decimal? Latitud { get; set; }
@@ -70,7 +72,8 @@ public sealed class ConfirmarEntregaRequest
 
 public sealed class ReportarIncidenciaRequest
 {
-	public MotivoIncidencia Motivo { get; set; }
+	[Required]
+	public MotivoIncidencia? Motivo { get; set; }
 	public string Descripcion { get; set; } = string.Empty;
 	public IFormFile? Archivo { get; set; }
 }
