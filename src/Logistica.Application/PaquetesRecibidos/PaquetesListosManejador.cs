@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using System.Text.Json.Serialization;
 using Logistica.Application.Abstractions;
 using Logistica.Application.IntegrationEvents;
@@ -11,18 +11,18 @@ namespace Logistica.Application.PaquetesRecibidos;
 // es idempotente por paqueteId (I12). El payload se lee contra el record del contrato (§11.8).
 public sealed class PaquetesListosManejador(ISender sender) : IManejadorEventoIntegracion
 {
-    private static readonly JsonSerializerOptions Opciones = new(JsonSerializerDefaults.Web)
-    {
-        Converters = { new JsonStringEnumConverter() }
-    };
+	private static readonly JsonSerializerOptions Opciones = new(JsonSerializerDefaults.Web)
+	{
+		Converters = { new JsonStringEnumConverter() }
+	};
 
-    public string RoutingKey => "paquetes.listos";
+	public string RoutingKey => "paquetes.listos";
 
-    public Task ManejarAsync(string payloadJson, CancellationToken ct)
-    {
-        var contrato = JsonSerializer.Deserialize<PaquetesListosParaEntrega>(payloadJson, Opciones)
-            ?? throw new JsonException("Payload vacio para PaquetesListosParaEntrega.");
+	public Task ManejarAsync(string payloadJson, CancellationToken ct)
+	{
+		var contrato = JsonSerializer.Deserialize<PaquetesListosParaEntrega>(payloadJson, Opciones)
+			?? throw new JsonException("Payload vacio para PaquetesListosParaEntrega.");
 
-        return sender.Send(new ProcesarPaquetesListosCommand(contrato), ct);
-    }
+		return sender.Send(new ProcesarPaquetesListosCommand(contrato), ct);
+	}
 }

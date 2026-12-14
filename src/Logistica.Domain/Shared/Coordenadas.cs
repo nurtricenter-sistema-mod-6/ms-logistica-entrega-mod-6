@@ -4,28 +4,28 @@ namespace Logistica.Domain.Shared;
 
 public sealed record Coordenadas
 {
-    public decimal Latitud { get; private set; }
-    public decimal Longitud { get; private set; }
+	public decimal Latitud { get; private set; }
+	public decimal Longitud { get; private set; }
 
-    private Coordenadas() { } // EF Core
+	private Coordenadas() { } // EF Core
 
-    private Coordenadas(decimal latitud, decimal longitud)
-    {
-        Latitud = latitud;
-        Longitud = longitud;
-    }
+	private Coordenadas(decimal latitud, decimal longitud)
+	{
+		Latitud = latitud;
+		Longitud = longitud;
+	}
 
-    public static Coordenadas Crear(decimal latitud, decimal longitud)
-    {
-        if (latitud is < -90 or > 90)
-            throw new DomainException(CoordenadasErrors.LatitudInvalida());
+	public static Coordenadas Crear(decimal latitud, decimal longitud)
+	{
+		if (latitud is < -90 or > 90)
+			throw new DomainException(CoordenadasErrors.LatitudInvalida());
 
-        if (longitud is < -180 or > 180)
-            throw new DomainException(CoordenadasErrors.LongitudInvalida());
+		if (longitud is < -180 or > 180)
+			throw new DomainException(CoordenadasErrors.LongitudInvalida());
 
-        return new Coordenadas(latitud, longitud);
-    }
+		return new Coordenadas(latitud, longitud);
+	}
 
-    // D-05 (§19.4 del DESIGN.md): Clonar() en todos los VO de varios campos (regla de owned types)
-    public Coordenadas Clonar() => new(Latitud, Longitud);
+	// D-05 (§19.4 del DESIGN.md): Clonar() en todos los VO de varios campos (regla de owned types)
+	public Coordenadas Clonar() => new(Latitud, Longitud);
 }

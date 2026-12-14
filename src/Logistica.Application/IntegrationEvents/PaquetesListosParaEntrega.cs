@@ -5,5 +5,5 @@
 // intermedia. Sin sufijo IntegrationEvent: BC6 no tiene un evento de dominio homonimo con el que
 // pueda colisionar.
 public sealed record PaquetesListosParaEntrega(
-    DateOnly Fecha,
-    IReadOnlyCollection<PaqueteListoDto> Paquetes);
+	DateOnly Fecha,
+	IReadOnlyCollection<PaqueteListoDto> Paquetes);

@@ -1,4 +1,4 @@
-using Logistica.Infrastructure.Correlacion;
+﻿using Logistica.Infrastructure.Correlacion;
 
 namespace Logistica.WebApi.Middleware;
 
@@ -8,20 +8,20 @@ namespace Logistica.WebApi.Middleware;
 // on every response, errors included.
 public sealed class CorrelacionMiddleware(RequestDelegate next, ILogger<CorrelacionMiddleware> logger)
 {
-    public async Task InvokeAsync(HttpContext context)
-    {
-        var id = ContextoDeCorrelacion.ValidoONuevo(context.Request.Headers[ContextoDeCorrelacion.Cabecera].FirstOrDefault());
+	public async Task InvokeAsync(HttpContext context)
+	{
+		var id = ContextoDeCorrelacion.ValidoONuevo(context.Request.Headers[ContextoDeCorrelacion.Cabecera].FirstOrDefault());
 
-        context.Response.OnStarting(() =>
-        {
-            context.Response.Headers[ContextoDeCorrelacion.Cabecera] = id;
-            return Task.CompletedTask;
-        });
+		context.Response.OnStarting(() =>
+		{
+			context.Response.Headers[ContextoDeCorrelacion.Cabecera] = id;
+			return Task.CompletedTask;
+		});
 
-        using (ContextoDeCorrelacion.Establecer(id))
-        using (logger.BeginScope("CorrelationId:{CorrelationId}", id))
-        {
-            await next(context);
-        }
-    }
+		using (ContextoDeCorrelacion.Establecer(id))
+		using (logger.BeginScope("CorrelationId:{CorrelationId}", id))
+		{
+			await next(context);
+		}
+	}
 }

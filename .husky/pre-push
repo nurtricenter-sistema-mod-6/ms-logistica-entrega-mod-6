@@ -1,0 +1,31 @@
+# pre-push: build Release y tests de unit y de contrato. La integración (Docker) corre en el CI.
+HOOK=pre-push
+. "$(dirname "$0")/comun.sh"
+
+# Se compila el working tree: solo vale si es exactamente lo que se empuja.
+head_sha=$(git rev-parse HEAD)
+while read -r local_ref local_sha _remote_ref _remote_sha; do
+	case "$local_sha" in *[!0]*) ;; *) continue ;; esac # borrado de una rama remota
+	[ "$local_sha" = "$head_sha" ] || falla "revisión empujada" "Se empuja $local_ref, pero el checkout actual es otra revisión.
+→ git switch <rama> y volvé a empujar."
+done
+
+sin_commitear=$(git ls-files --others --exclude-standard -- src tests '*.slnx' '*.props' '*.targets')
+if ! git diff --quiet HEAD || [ -n "$sin_commitear" ]; then
+	falla "revisión empujada" "Hay cambios sin commitear que entrarían al build y no al push:
+$({ git diff --name-only HEAD; printf '%s\n' "$sin_commitear"; } | sed '/^$/d; s/^/  - /')
+→ commitealos o git stash push --include-untracked, y volvé a empujar."
+fi
+ok "la revisión empujada es el checkout"
+
+if ! dotnet build Logistica.slnx -c Release --nologo -v q >"$LOG" 2>&1; then
+	falla "compilación (Release)" "$(errores_build)
+→ IDE0055 es formato: dotnet format Logistica.slnx"
+fi
+ok "compilación (Release)"
+
+if ! dotnet test Logistica.slnx -c Release --no-build --filter "Capa=Unit|Capa=Contrato" --nologo -v q --logger "console;verbosity=normal" >"$LOG" 2>&1; then
+	falla "tests de unit y de contrato" "$(tests_fallidos)
+→ dotnet test --filter \"Capa=Unit|Capa=Contrato\""
+fi
+ok "tests de unit y de contrato"

@@ -13,55 +13,55 @@ namespace Logistica.Application.Rutas.CrearRuta;
 // capacidad), I9, I10 e I11. El orden de comprobacion es deliberado (§12.1): el error devuelto
 // es siempre la causa raiz, nunca una consecuencia.
 internal sealed class CrearRutaCommandHandler(
-    IRepartidorRepository repartidores,
-    IRutaEntregaRepository rutas,
-    IPaqueteRecibidoStore paquetesRecibidos,
-    IUnitOfWork unitOfWork)
-    : IRequestHandler<CrearRutaCommand, Guid>
+	IRepartidorRepository repartidores,
+	IRutaEntregaRepository rutas,
+	IPaqueteRecibidoStore paquetesRecibidos,
+	IUnitOfWork unitOfWork)
+	: IRequestHandler<CrearRutaCommand, Guid>
 {
-    public async Task<Guid> Handle(CrearRutaCommand request, CancellationToken cancellationToken)
-    {
-        var repartidorId = RepartidorId.From(request.RepartidorId);
+	public async Task<Guid> Handle(CrearRutaCommand request, CancellationToken cancellationToken)
+	{
+		var repartidorId = RepartidorId.From(request.RepartidorId);
 
-        var repartidor = await repartidores.GetByIdAsync(repartidorId.Value)
-            ?? throw new DomainException(RepartidorErrors.NoEncontrado()); // busqueda de raiz -> 404
+		var repartidor = await repartidores.GetByIdAsync(repartidorId.Value)
+			?? throw new DomainException(RepartidorErrors.NoEncontrado()); // busqueda de raiz -> 404
 
-        if (await repartidores.TieneRutaActivaAsync(repartidorId))
-            throw new DomainException(RutaErrors.RepartidorConRutaActiva()); // I11 (RN-27)
+		if (await repartidores.TieneRutaActivaAsync(repartidorId))
+			throw new DomainException(RutaErrors.RepartidorConRutaActiva()); // I11 (RN-27)
 
-        // I9/I10 en una sola consulta, SIN filtrar por fecha (§6.3): un paqueteId ausente del
-        // pool es I9 (ya asignado o inexistente); uno presente con otra fecha es I10.
-        var pool = await paquetesRecibidos.ObtenerPorAsignarAsync(cancellationToken);
-        var poolPorId = pool.ToDictionary(p => p.PaqueteId);
+		// I9/I10 en una sola consulta, SIN filtrar por fecha (§6.3): un paqueteId ausente del
+		// pool es I9 (ya asignado o inexistente); uno presente con otra fecha es I10.
+		var pool = await paquetesRecibidos.ObtenerPorAsignarAsync(cancellationToken);
+		var poolPorId = pool.ToDictionary(p => p.PaqueteId);
 
-        var paquetesParaRuta = new List<PaqueteParaRuta>(request.PaqueteIds.Count);
-        foreach (var paqueteId in request.PaqueteIds)
-        {
-            if (!poolPorId.TryGetValue(paqueteId, out var paquete))
-                throw new DomainException(RutaErrors.PaqueteYaAsignado()); // I9 (RN-17)
+		var paquetesParaRuta = new List<PaqueteParaRuta>(request.PaqueteIds.Count);
+		foreach (var paqueteId in request.PaqueteIds)
+		{
+			if (!poolPorId.TryGetValue(paqueteId, out var paquete))
+				throw new DomainException(RutaErrors.PaqueteYaAsignado()); // I9 (RN-17)
 
-            if (paquete.FechaEntrega != request.Fecha)
-                throw new DomainException(RutaErrors.PaquetesFechaDistinta()); // I10 (RN-10)
+			if (paquete.FechaEntrega != request.Fecha)
+				throw new DomainException(RutaErrors.PaquetesFechaDistinta()); // I10 (RN-10)
 
-            paquetesParaRuta.Add(PaqueteParaRuta.Crear(
-                PaqueteId.From(paquete.PaqueteId),
-                PacienteId.From(paquete.PacienteId),
-                paquete.PacienteNombre,
-                paquete.DireccionEntrega.Clonar(), // §5.4: se clona antes de entrar al agregado
-                ContratoId.From(paquete.ContratoCateringId)));
-        }
+			paquetesParaRuta.Add(PaqueteParaRuta.Crear(
+				PaqueteId.From(paquete.PaqueteId),
+				PacienteId.From(paquete.PacienteId),
+				paquete.PacienteNombre,
+				paquete.DireccionEntrega.Clonar(), // §5.4: se clona antes de entrar al agregado
+				ContratoId.From(paquete.ContratoCateringId)));
+		}
 
-        if (!repartidor.TieneCapacidadPara(paquetesParaRuta.Count))
-            throw new DomainException(RutaErrors.CapacidadInsuficiente()); // I2 (RN-27, RN-13) (mitad de capacidad)
+		if (!repartidor.TieneCapacidadPara(paquetesParaRuta.Count))
+			throw new DomainException(RutaErrors.CapacidadInsuficiente()); // I2 (RN-27, RN-13) (mitad de capacidad)
 
-        var ruta = RutaEntrega.Crear(request.Fecha, repartidorId, paquetesParaRuta); // I1 en Domain
-        repartidor.AsignarRuta(); // I2 (RN-27) (mitad de disponibilidad), refuerzo de I11 (RN-27)
+		var ruta = RutaEntrega.Crear(request.Fecha, repartidorId, paquetesParaRuta); // I1 en Domain
+		repartidor.AsignarRuta(); // I2 (RN-27) (mitad de disponibilidad), refuerzo de I11 (RN-27)
 
-        await rutas.AddAsync(ruta);
-        await paquetesRecibidos.MarcarAsignadosAsync(request.PaqueteIds, cancellationToken); // I9 (RN-17)
+		await rutas.AddAsync(ruta);
+		await paquetesRecibidos.MarcarAsignadosAsync(request.PaqueteIds, cancellationToken); // I9 (RN-17)
 
-        await unitOfWork.CommitAsync(cancellationToken);
+		await unitOfWork.CommitAsync(cancellationToken);
 
-        return ruta.RutaId.Value;
-    }
+		return ruta.RutaId.Value;
+	}
 }

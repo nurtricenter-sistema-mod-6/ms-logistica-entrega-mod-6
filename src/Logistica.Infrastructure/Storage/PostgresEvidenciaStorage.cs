@@ -1,4 +1,4 @@
-using Logistica.Application.Abstractions;
+﻿using Logistica.Application.Abstractions;
 using Logistica.Infrastructure.Persistence;
 
 namespace Logistica.Infrastructure.Storage;
@@ -11,14 +11,14 @@ namespace Logistica.Infrastructure.Storage;
 // (EvidenciaArchivoValidator); this class receives the stream already validated.
 public sealed class PostgresEvidenciaStorage(LogisticaDbContext context) : IEvidenciaStorage
 {
-    public async Task<string> GuardarAsync(Stream archivo, Guid paradaId, string nombreArchivo, CancellationToken ct = default)
-    {
-        using var memoria = new MemoryStream();
-        await archivo.CopyToAsync(memoria, ct);
+	public async Task<string> GuardarAsync(Stream archivo, Guid paradaId, string nombreArchivo, CancellationToken ct = default)
+	{
+		using var memoria = new MemoryStream();
+		await archivo.CopyToAsync(memoria, ct);
 
-        var evidencia = Evidencia.Crear(paradaId, Path.GetExtension(nombreArchivo), memoria.ToArray());
-        context.Evidencias.Add(evidencia);
+		var evidencia = Evidencia.Crear(paradaId, Path.GetExtension(nombreArchivo), memoria.ToArray());
+		context.Evidencias.Add(evidencia);
 
-        return evidencia.Url;
-    }
+		return evidencia.Url;
+	}
 }

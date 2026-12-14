@@ -1,4 +1,4 @@
-using Joseco.DDD.Core.Abstractions;
+﻿using Joseco.DDD.Core.Abstractions;
 
 namespace Logistica.Application.Tests.TestSupport;
 
@@ -6,11 +6,11 @@ namespace Logistica.Application.Tests.TestSupport;
 // "sin efectos" de UT-06 en los tests de rama de error de los command handlers.
 public sealed class UnitOfWorkFake : IUnitOfWork
 {
-    public bool Committed { get; private set; }
+	public bool Committed { get; private set; }
 
-    public Task CommitAsync(CancellationToken cancellationToken = default)
-    {
-        Committed = true;
-        return Task.CompletedTask;
-    }
+	public Task CommitAsync(CancellationToken cancellationToken = default)
+	{
+		Committed = true;
+		return Task.CompletedTask;
+	}
 }

@@ -1,4 +1,4 @@
-using Logistica.Application.Abstractions;
+﻿using Logistica.Application.Abstractions;
 
 namespace Logistica.Application.Rutas.RetirarEntregasCanceladas;
 
@@ -9,7 +9,7 @@ namespace Logistica.Application.Rutas.RetirarEntregasCanceladas;
 // keeps being acknowledged instead of sending every message to the DLQ.
 public sealed class ContratoCanceladoManejador : IManejadorEventoIntegracion
 {
-    public string RoutingKey => "contrato.cancelado";
+	public string RoutingKey => "contrato.cancelado";
 
-    public Task ManejarAsync(string payloadJson, CancellationToken ct) => Task.CompletedTask;
+	public Task ManejarAsync(string payloadJson, CancellationToken ct) => Task.CompletedTask;
 }

@@ -2,8 +2,8 @@
 
 public enum EstadoEntrega
 {
-    PENDIENTE,
-    EN_CAMINO,
-    ENTREGADO,
-    NO_ENTREGADO
+	PENDIENTE,
+	EN_CAMINO,
+	ENTREGADO,
+	NO_ENTREGADO
 }

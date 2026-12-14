@@ -208,6 +208,20 @@ Tres niveles, cada uno con su orquestador de generación (`/unit-tests`, `/integ
 Reporte HTML completo en `docs/testing/coverage/index.html`; regenerar con
 `powershell -File scripts/test-cobertura.ps1`.
 
+### Calidad y CI (Módulo 6)
+
+Después de clonar: `npm install` (instala los hooks de Husky) y `dotnet tool restore` (sonarscanner y
+reportgenerator, fijados en `dotnet-tools.json`).
+
+| Etapa | Qué corre | Configuración |
+|---|---|---|
+| Editor | SonarQube for IDE (ex SonarLint) y `dotnet format` | `.vscode/extensions.json`, `.editorconfig` (indentación con **tabs**, LF) |
+| `dotnet build` | IDE0055 en error: una línea con espacios rompe el build | `Directory.Build.props` (`EnforceCodeStyleInBuild`) |
+| `pre-commit` | `dotnet format` sobre los `.cs` del stage y unit tests; si no puede reaplicar lo no stageado, indica cómo recuperarlo del stash | `.husky/pre-commit`, `.lintstagedrc.mjs` |
+| `commit-msg` | Conventional Commits (se aceptan los merges que genera git) | `commitlint.config.js` |
+| `pre-push` | build Release, tests de unit y de contrato de la revisión empujada: rechaza si el checkout no es lo que se empuja o hay cambios sin commitear | `.husky/pre-push` |
+| GitHub Actions | formato, build, unit + contrato + integración, SonarCloud con cobertura | `.github/workflows/ci.yml` |
+
 
 ## 10. Cómo levantarlo
 
@@ -278,3 +292,10 @@ lote de paquetes y las rutas que depende de él quedan inconsistentes.
 —o con esa CDN bloqueada— la página se sirve igual con `200 OK`, pero no dibuja nada: es la
 desviación **D-14** de `docs/DESIGN.md` §19, aceptada porque el mapa es material de
 demostración autocontenido y no toca el dominio.
+
+## 11. Despliegue continuo (Actividad 3)
+
+Un push a `main` ejecuta `.github/workflows/release.yml`: job `build` (formato, compilación y tests) y job `release`
+(imagen en GHCR, copia de `deploy/` al servidor y `deploy/deploy.sh` por SSH, que comprueba `/health` y vuelve al
+tag anterior si falla). `ci.yml` corre solo en pull requests. Preparación de la VM, secrets y monitoreo:
+`docs/ci/GUIA-ACTIVIDAD-3.md`.

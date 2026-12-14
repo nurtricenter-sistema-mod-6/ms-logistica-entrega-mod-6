@@ -5,5 +5,5 @@
 // sin guardar, y devuelve la URL relativa /evidencias/{evidenciaId} que sirve EvidenciasController.
 public interface IEvidenciaStorage
 {
-    public Task<string> GuardarAsync(Stream archivo, Guid paradaId, string nombreArchivo, CancellationToken ct = default);
+	public Task<string> GuardarAsync(Stream archivo, Guid paradaId, string nombreArchivo, CancellationToken ct = default);
 }

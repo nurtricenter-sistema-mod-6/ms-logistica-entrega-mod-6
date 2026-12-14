@@ -1,4 +1,4 @@
-namespace Logistica.Application.Abstractions;
+﻿namespace Logistica.Application.Abstractions;
 
 // §11.7, §11.9 DESIGN.md: the caller is authenticated and has a valid role, but the resource
 // belongs to someone else (a patient asking for another patient's evidence). The middleware

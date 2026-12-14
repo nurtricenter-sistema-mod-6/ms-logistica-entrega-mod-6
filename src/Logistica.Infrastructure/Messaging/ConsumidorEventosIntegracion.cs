@@ -1,4 +1,4 @@
-using System.Security.Cryptography;
+﻿using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
@@ -28,126 +28,126 @@ namespace Logistica.Infrastructure.Messaging;
 /// </summary>
 public sealed class ConsumidorEventosIntegracion : BackgroundService
 {
-    private static readonly TimeSpan EsperaReconexion = TimeSpan.FromSeconds(5);
+	private static readonly TimeSpan EsperaReconexion = TimeSpan.FromSeconds(5);
 
-    private readonly RabbitMqOptions _options;
-    private readonly RabbitMqConexion _conexion;
-    private readonly IServiceScopeFactory _scopeFactory;
-    private readonly ILogger<ConsumidorEventosIntegracion> _logger;
-    private readonly ProcesadorMensajeIntegracion _procesador;
+	private readonly RabbitMqOptions _options;
+	private readonly RabbitMqConexion _conexion;
+	private readonly IServiceScopeFactory _scopeFactory;
+	private readonly ILogger<ConsumidorEventosIntegracion> _logger;
+	private readonly ProcesadorMensajeIntegracion _procesador;
 
-    public ConsumidorEventosIntegracion(
-        IOptions<RabbitMqOptions> options,
-        RabbitMqConexion conexion,
-        IServiceScopeFactory scopeFactory,
-        ProcesadorMensajeIntegracion procesador,
-        ILogger<ConsumidorEventosIntegracion> logger)
-    {
-        _options = options.Value;
-        _conexion = conexion;
-        _scopeFactory = scopeFactory;
-        _procesador = procesador;
-        _logger = logger;
-    }
+	public ConsumidorEventosIntegracion(
+		IOptions<RabbitMqOptions> options,
+		RabbitMqConexion conexion,
+		IServiceScopeFactory scopeFactory,
+		ProcesadorMensajeIntegracion procesador,
+		ILogger<ConsumidorEventosIntegracion> logger)
+	{
+		_options = options.Value;
+		_conexion = conexion;
+		_scopeFactory = scopeFactory;
+		_procesador = procesador;
+		_logger = logger;
+	}
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
-    {
-        if (!_options.Habilitado)
-            return;
+	protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+	{
+		if (!_options.Habilitado)
+			return;
 
-        var routingKeys = ObtenerRoutingKeys();
+		var routingKeys = ObtenerRoutingKeys();
 
-        while (!stoppingToken.IsCancellationRequested)
-        {
-            try
-            {
-                using var channel = _conexion.ObtenerConexion().CreateModel();
-                DeclararTopologia(channel, routingKeys);
+		while (!stoppingToken.IsCancellationRequested)
+		{
+			try
+			{
+				using var channel = _conexion.ObtenerConexion().CreateModel();
+				DeclararTopologia(channel, routingKeys);
 
-                var cierre = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-                channel.ModelShutdown += (_, _) => cierre.TrySetResult();
+				var cierre = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+				channel.ModelShutdown += (_, _) => cierre.TrySetResult();
 
-                var consumer = new AsyncEventingBasicConsumer(channel);
-                consumer.Received += (_, ea) => ProcesarAsync(channel, ea, stoppingToken);
-                channel.BasicConsume(_options.Cola, autoAck: false, consumer);
+				var consumer = new AsyncEventingBasicConsumer(channel);
+				consumer.Received += (_, ea) => ProcesarAsync(channel, ea, stoppingToken);
+				channel.BasicConsume(_options.Cola, autoAck: false, consumer);
 
-                _logger.LogInformation(
-                    "[RabbitMQ] Consumiendo cola '{Cola}' <- {RoutingKeys}.", _options.Cola, string.Join(", ", routingKeys));
+				_logger.LogInformation(
+					"[RabbitMQ] Consumiendo cola '{Cola}' <- {RoutingKeys}.", _options.Cola, string.Join(", ", routingKeys));
 
-                await Task.WhenAny(cierre.Task, Task.Delay(Timeout.Infinite, stoppingToken));
-                if (!stoppingToken.IsCancellationRequested)
-                    _logger.LogWarning("[RabbitMQ] Se perdió la conexión del consumidor; reconectando...");
-            }
-            catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
-            {
-                _logger.LogWarning("[RabbitMQ] Broker no disponible ({Mensaje}); reintento en {Segundos}s.", ex.Message, EsperaReconexion.TotalSeconds);
-            }
+				await Task.WhenAny(cierre.Task, Task.Delay(Timeout.Infinite, stoppingToken));
+				if (!stoppingToken.IsCancellationRequested)
+					_logger.LogWarning("[RabbitMQ] Se perdió la conexión del consumidor; reconectando...");
+			}
+			catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
+			{
+				_logger.LogWarning("[RabbitMQ] Broker no disponible ({Mensaje}); reintento en {Segundos}s.", ex.Message, EsperaReconexion.TotalSeconds);
+			}
 
-            try
-            {
-                await Task.Delay(EsperaReconexion, stoppingToken);
-            }
-            catch (TaskCanceledException)
-            {
-                // Apagado normal del servicio.
-            }
-        }
-    }
+			try
+			{
+				await Task.Delay(EsperaReconexion, stoppingToken);
+			}
+			catch (TaskCanceledException)
+			{
+				// Apagado normal del servicio.
+			}
+		}
+	}
 
-    private IReadOnlyList<string> ObtenerRoutingKeys()
-    {
-        using var scope = _scopeFactory.CreateScope();
-        return scope.ServiceProvider.GetServices<IManejadorEventoIntegracion>()
-            .Select(m => m.RoutingKey)
-            .Distinct()
-            .ToList();
-    }
+	private IReadOnlyList<string> ObtenerRoutingKeys()
+	{
+		using var scope = _scopeFactory.CreateScope();
+		return scope.ServiceProvider.GetServices<IManejadorEventoIntegracion>()
+			.Select(m => m.RoutingKey)
+			.Distinct()
+			.ToList();
+	}
 
-    private void DeclararTopologia(IModel channel, IReadOnlyList<string> routingKeys)
-    {
-        var deadLetterExchange = $"{_options.Exchange}.dlx";
-        var deadLetterQueue = $"{_options.Cola}.dlq";
+	private void DeclararTopologia(IModel channel, IReadOnlyList<string> routingKeys)
+	{
+		var deadLetterExchange = $"{_options.Exchange}.dlx";
+		var deadLetterQueue = $"{_options.Cola}.dlq";
 
-        channel.BasicQos(prefetchSize: 0, prefetchCount: 10, global: false);
-        channel.ExchangeDeclare(_options.Exchange, ExchangeType.Topic, durable: true);
-        channel.ExchangeDeclare(deadLetterExchange, ExchangeType.Direct, durable: true);
+		channel.BasicQos(prefetchSize: 0, prefetchCount: 10, global: false);
+		channel.ExchangeDeclare(_options.Exchange, ExchangeType.Topic, durable: true);
+		channel.ExchangeDeclare(deadLetterExchange, ExchangeType.Direct, durable: true);
 
-        channel.QueueDeclare(deadLetterQueue, durable: true, exclusive: false, autoDelete: false);
-        channel.QueueBind(deadLetterQueue, deadLetterExchange, routingKey: _options.Cola);
+		channel.QueueDeclare(deadLetterQueue, durable: true, exclusive: false, autoDelete: false);
+		channel.QueueBind(deadLetterQueue, deadLetterExchange, routingKey: _options.Cola);
 
-        channel.QueueDeclare(_options.Cola, durable: true, exclusive: false, autoDelete: false, arguments: new Dictionary<string, object>
-        {
-            ["x-dead-letter-exchange"] = deadLetterExchange,
-            ["x-dead-letter-routing-key"] = _options.Cola,
-        });
+		channel.QueueDeclare(_options.Cola, durable: true, exclusive: false, autoDelete: false, arguments: new Dictionary<string, object>
+		{
+			["x-dead-letter-exchange"] = deadLetterExchange,
+			["x-dead-letter-routing-key"] = _options.Cola,
+		});
 
-        foreach (var routingKey in routingKeys)
-            channel.QueueBind(_options.Cola, _options.Exchange, routingKey);
-    }
+		foreach (var routingKey in routingKeys)
+			channel.QueueBind(_options.Cola, _options.Exchange, routingKey);
+	}
 
-    private async Task ProcesarAsync(IModel channel, BasicDeliverEventArgs ea, CancellationToken stoppingToken)
-    {
-        var json = Encoding.UTF8.GetString(ea.Body.Span);
-        var messageId = string.IsNullOrWhiteSpace(ea.BasicProperties?.MessageId)
-            ? Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(ea.RoutingKey + json)))
-            : ea.BasicProperties.MessageId;
+	private async Task ProcesarAsync(IModel channel, BasicDeliverEventArgs ea, CancellationToken stoppingToken)
+	{
+		var json = Encoding.UTF8.GetString(ea.Body.Span);
+		var messageId = string.IsNullOrWhiteSpace(ea.BasicProperties?.MessageId)
+			? Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(ea.RoutingKey + json)))
+			: ea.BasicProperties.MessageId;
 
-        var resultado = await _procesador.ProcesarAsync(
-            ea.RoutingKey, messageId, json, ea.Redelivered, stoppingToken, ea.BasicProperties?.CorrelationId);
+		var resultado = await _procesador.ProcesarAsync(
+			ea.RoutingKey, messageId, json, ea.Redelivered, stoppingToken, ea.BasicProperties?.CorrelationId);
 
-        switch (resultado)
-        {
-            case ResultadoProcesamiento.Confirmado:
-            case ResultadoProcesamiento.Duplicado:
-                channel.BasicAck(ea.DeliveryTag, multiple: false);
-                break;
-            case ResultadoProcesamiento.AlDeadLetter:
-                channel.BasicReject(ea.DeliveryTag, requeue: false);
-                break;
-            case ResultadoProcesamiento.Reintentar:
-                await Task.Delay(TimeSpan.FromSeconds(1), CancellationToken.None);
-                channel.BasicNack(ea.DeliveryTag, multiple: false, requeue: true);
-                break;
-        }
-    }
+		switch (resultado)
+		{
+			case ResultadoProcesamiento.Confirmado:
+			case ResultadoProcesamiento.Duplicado:
+				channel.BasicAck(ea.DeliveryTag, multiple: false);
+				break;
+			case ResultadoProcesamiento.AlDeadLetter:
+				channel.BasicReject(ea.DeliveryTag, requeue: false);
+				break;
+			case ResultadoProcesamiento.Reintentar:
+				await Task.Delay(TimeSpan.FromSeconds(1), CancellationToken.None);
+				channel.BasicNack(ea.DeliveryTag, multiple: false, requeue: true);
+				break;
+		}
+	}
 }

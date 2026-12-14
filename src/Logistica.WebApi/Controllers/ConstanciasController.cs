@@ -13,15 +13,15 @@ namespace Logistica.WebApi.Controllers;
 [Route("api/constancias")]
 public sealed class ConstanciasController(ISender sender) : ControllerBase
 {
-    [HttpGet]
-    public async Task<ActionResult<HistorialConstanciaDto[]>> Listar(
-        [FromQuery] DateOnly desde,
-        [FromQuery] DateOnly hasta,
-        [FromQuery] Guid? pacienteId,
-        [FromQuery] string? pacienteNombre,
-        CancellationToken ct)
-    {
-        var historial = await sender.Send(new GetHistorialConstanciasQuery(desde, hasta, pacienteId, pacienteNombre), ct);
-        return Ok(historial);
-    }
+	[HttpGet]
+	public async Task<ActionResult<HistorialConstanciaDto[]>> Listar(
+		[FromQuery] DateOnly desde,
+		[FromQuery] DateOnly hasta,
+		[FromQuery] Guid? pacienteId,
+		[FromQuery] string? pacienteNombre,
+		CancellationToken ct)
+	{
+		var historial = await sender.Send(new GetHistorialConstanciasQuery(desde, hasta, pacienteId, pacienteNombre), ct);
+		return Ok(historial);
+	}
 }

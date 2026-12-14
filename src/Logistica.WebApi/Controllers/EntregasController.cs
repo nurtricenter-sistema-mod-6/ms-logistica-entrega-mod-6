@@ -12,10 +12,10 @@ namespace Logistica.WebApi.Controllers;
 [Route("api/entregas")]
 public sealed class EntregasController(ISender sender) : ControllerBase
 {
-    [HttpGet]
-    public async Task<ActionResult<EstadoEntregaDto[]>> Listar([FromQuery] DateOnly fecha, CancellationToken ct)
-    {
-        var estados = await sender.Send(new GetEstadoEntregasQuery(fecha), ct);
-        return Ok(estados);
-    }
+	[HttpGet]
+	public async Task<ActionResult<EstadoEntregaDto[]>> Listar([FromQuery] DateOnly fecha, CancellationToken ct)
+	{
+		var estados = await sender.Send(new GetEstadoEntregasQuery(fecha), ct);
+		return Ok(estados);
+	}
 }

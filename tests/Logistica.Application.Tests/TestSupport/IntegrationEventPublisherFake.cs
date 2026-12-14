@@ -1,4 +1,4 @@
-using Logistica.Application.Abstractions;
+﻿using Logistica.Application.Abstractions;
 
 namespace Logistica.Application.Tests.TestSupport;
 
@@ -6,12 +6,12 @@ namespace Logistica.Application.Tests.TestSupport;
 // publicado para las aserciones de payload completo de §15.3 (UT-08, UT-09).
 public sealed class IntegrationEventPublisherFake : IIntegrationEventPublisher
 {
-    public object? Publicado { get; private set; }
+	public object? Publicado { get; private set; }
 
-    public Task PublishAsync<TIntegrationEvent>(TIntegrationEvent integrationEvent, CancellationToken ct = default)
-        where TIntegrationEvent : notnull
-    {
-        Publicado = integrationEvent;
-        return Task.CompletedTask;
-    }
+	public Task PublishAsync<TIntegrationEvent>(TIntegrationEvent integrationEvent, CancellationToken ct = default)
+		where TIntegrationEvent : notnull
+	{
+		Publicado = integrationEvent;
+		return Task.CompletedTask;
+	}
 }
