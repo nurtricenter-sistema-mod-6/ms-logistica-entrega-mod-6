@@ -1,0 +1,113 @@
+# CI de ms-logistica-entrega (Actividad 2, Módulo 6).
+# Restaura, verifica el formato (tabs, .editorconfig), compila, corre los tres niveles de tests
+# (unit, contrato e integración con Testcontainers) y analiza con SonarCloud, incluida la cobertura
+# OpenCover de Domain + Application (DESIGN.md §15.6).
+# SonarCloud necesita el secret SONAR_TOKEN y las variables SONAR_ORGANIZATION y SONAR_PROJECT_KEY;
+# sin el token, los pasos de Sonar se saltan y el resto del CI corre igual.
+
+name: CI
+
+on:
+  push:
+    branches: [main, develop, 'feature/**']
+  pull_request:
+    branches: [main, develop]
+    types: [opened, synchronize, reopened, review_requested]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      DOTNET_NOLOGO: true
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # Sonar usa el historial para detectar el código nuevo
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Setup JDK 21 (lo necesita el scanner de Sonar)
+        uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: 21
+
+      - name: Cache de SonarCloud
+        uses: actions/cache@v4
+        with:
+          path: ~/.sonar/cache
+          key: ${{ runner.os }}-sonar
+          restore-keys: ${{ runner.os }}-sonar
+
+      # dotnet-tools.json fija las versiones de dotnet-sonarscanner y reportgenerator.
+      - name: Restaurar dotnet tools
+        run: dotnet tool restore
+
+      - name: Restaurar dependencias
+        run: dotnet restore Logistica.slnx
+
+      - name: Verificar formato (tabs y .editorconfig)
+        run: dotnet format Logistica.slnx --verify-no-changes --no-restore
+
+      - name: SonarCloud — begin
+        if: env.SONAR_TOKEN != ''
+        run: >
+          dotnet tool run dotnet-sonarscanner begin
+          /k:"${{ vars.SONAR_PROJECT_KEY }}"
+          /o:"${{ vars.SONAR_ORGANIZATION }}"
+          /d:sonar.token="$SONAR_TOKEN"
+          /d:sonar.host.url="https://sonarcloud.io"
+          /d:sonar.cs.opencover.reportsPaths="TestResults/**/coverage.opencover.xml"
+          /d:sonar.coverage.exclusions="tests/**,src/Logistica.Infrastructure/**,src/Logistica.WebApi/**"
+          /d:sonar.exclusions="**/Migrations/**,**/obj/**,**/bin/**,**/node_modules/**,**/TestResults/**,docs/**,.claude/**,.husky/**,.github/**,**/pacts/**,commitlint.config.js,.lintstagedrc.mjs"
+          /d:sonar.qualitygate.wait=true
+
+      - name: Compilar
+        run: dotnet build Logistica.slnx -c Release --no-restore
+
+      - name: Tests unit y de contrato (con cobertura)
+        run: >
+          dotnet test Logistica.slnx -c Release --no-build
+          --filter "Capa=Unit|Capa=Contrato"
+          --settings coverage.runsettings --collect:"XPlat Code Coverage"
+          --results-directory TestResults
+
+      # El runner de ubuntu trae Docker: Testcontainers levanta PostgreSQL real.
+      - name: Tests de integración (con cobertura)
+        run: >
+          dotnet test Logistica.slnx -c Release --no-build
+          --filter "Capa=Integracion"
+          --settings coverage.runsettings --collect:"XPlat Code Coverage"
+          --results-directory TestResults
+
+      - name: SonarCloud — end
+        if: always() && env.SONAR_TOKEN != ''
+        run: dotnet tool run dotnet-sonarscanner end /d:sonar.token="$SONAR_TOKEN"
+
+      - name: Reporte HTML de cobertura
+        if: always()
+        run: >
+          dotnet tool run reportgenerator
+          -reports:"TestResults/**/coverage.cobertura.xml"
+          -targetdir:"TestResults/reporte"
+          -reporttypes:"Html;MarkdownSummaryGithub"
+
+      - name: Resumen de cobertura en la corrida
+        if: always()
+        run: cat TestResults/reporte/SummaryGithub.md >> "$GITHUB_STEP_SUMMARY" || true
+
+      - name: Publicar reporte de cobertura
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reporte-cobertura
+          path: TestResults/reporte
+          retention-days: 7
