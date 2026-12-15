@@ -62,7 +62,7 @@ jobs:
           /d:sonar.cs.opencover.reportsPaths="TestResults/**/coverage.opencover.xml"
           /d:sonar.coverage.exclusions="tests/**,src/Logistica.Infrastructure/**,src/Logistica.WebApi/**"
           /d:sonar.exclusions="**/Migrations/**,**/obj/**,**/bin/**,**/node_modules/**,**/TestResults/**,docs/**,.claude/**,.husky/**,.github/**,**/pacts/**,commitlint.config.js,.lintstagedrc.mjs"
-          ${{ github.ref == 'refs/heads/main' && '/d:sonar.qualitygate.wait=true' || '' }}
+          /d:sonar.qualitygate.wait=true
 
       - name: Compilar
         run: dotnet build Logistica.slnx -c Release --no-restore
